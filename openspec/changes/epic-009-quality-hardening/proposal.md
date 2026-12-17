@@ -8,7 +8,7 @@ Para completar los requisitos no funcionales y de entrega de la rúbrica de eval
 
 1. **Caché selectiva y CDN:** Diferenciar explícitamente assets estáticos inmutables, HTML de entrada, contrato público OpenAPI y rutas privadas autenticadas, garantizando que ningún dato privado se almacene en caché compartida.
 2. **Pruebas de carga k6:** Medir latencia, tasa de error y estabilidad bajo concurrencia progresiva (Smoke, Línea Base, Carga Objetivo 50 VUs y Spike 75 VUs) con datos sintéticos, sin invocar Google ni OpenRouter reales.
-3. **Pruebas End to End (E2E):** Consolidar una suite Playwright reproducible de flujos críticos sobre frontend + API + PostgreSQL reales.
+3. **Pruebas End to End (E2E):** Consolidar una suite Playwright reproducible de flujos críticos sobre frontend + API + PostgreSQL reales. El job CI `E2E Critical Flows` falló al iniciar PostgreSQL (`pg_ctl: could not start server`) tanto en `e798590` como en la ejecución posterior `b7d57af`; instalar Playwright como dependencia no resolvió el fallo. La evidencia disponible no muestra el error interno porque el test elimina `postgres.log` en su limpieza. Se propone iniciar PostgreSQL con el socket Unix dentro del directorio temporal del test y conservar/incluir el log de PostgreSQL cuando el arranque falle. La hipótesis de un directorio de socket no escribible debe confirmarse en la siguiente ejecución; no se presenta como causa demostrada.
 4. **Escalabilidad (Frontend, Backend y PostgreSQL):** Optimizar empaquetado SPA (code splitting), acceso a conexiones/consultas N+1 en backend e indexación/planes `EXPLAIN ANALYZE` en PostgreSQL sin colisionar con las migraciones `0010`–`0013` de D09.
 5. **CI/CD automatizado:** Completar pipelines separados para seguridad/contratos, E2E en CI, pruebas de carga controladas en staging y despliegue CD con smoke checks y rollback.
 6. **Diagramas de arquitectura de alto y bajo nivel:** Materializar C4 (Contexto, Contenedores, Componentes), secuencias críticas, topología CDN/Hyperdrive y diagrama ER completo, con exportación reproducible a SVG/PNG.
@@ -25,6 +25,7 @@ Para completar los requisitos no funcionales y de entrega de la rúbrica de eval
   - Implementar ejecutor reproducible para entorno local aislado (y parametrización segura para staging cuando sea autorizado) con reporte JSON/Markdown de métricas reales.
 - **Pruebas End to End (`tests/e2e/`):**
   - Crear suite Playwright consolidada cubriendo autenticación/sesión segura, aislamiento horizontal/vertical, proyectos, Kanban + vista Lista paginada, revisiones docentes + notificaciones, auditoría e indisponibilidad controlada de IA (`503`).
+  - Corregir y verificar el arranque del PostgreSQL efímero en CI: fijar el socket Unix bajo el directorio temporal del test y preservar el log de PostgreSQL ante errores de `pg_ctl`, evitando reportes que oculten la causa.
 - **Escalabilidad Frontend, Backend y PostgreSQL:**
   - Configurar `manualChunks` en `apps/web/vite.config.ts` para dividir vendors (`react`, `dnd-kit`, iconos) y medir el tamaño real del bundle.
   - Eliminar consultas N+1 en `ListProjectsUseCase` mediante método batch autorizado (`findByIds`), optimizar reutilización de conexiones/pool manteniendo aislamiento por request y documentar límites de payload/tasa.
@@ -52,13 +53,13 @@ Ninguna.
 - **Archivos a crear/modificar en Nivel D:**
   - `apps/web/public/_headers`, `apps/web/vite.config.ts`
   - `packages/shared/src/ports/project.port.ts` (adición compatible de lectura batch por IDs) y `apps/api/src/infrastructure/http/app.ts`, `apps/api/src/application/use-cases/list-projects.use-case.ts`, adaptadores en memoria y PostgreSQL.
-  - `tests/load/k6/*`, `tests/e2e/*`, `scripts/run-k6-local.mjs`, `scripts/export-diagrams.mjs`.
+  - `tests/load/k6/*`, `tests/e2e/*` (incluido el diagnóstico de arranque PostgreSQL), `scripts/run-k6-local.mjs`, `scripts/export-diagrams.mjs`.
   - `.github/workflows/security-and-contracts.yml`, `.github/workflows/e2e.yml`, `.github/workflows/load-test.yml`, `.github/workflows/cd.yml`.
   - `docs/architecture-diagrams/*`, `docs/03-architecture.md`, `docs/04-data-model.md`, `docs/13-rubric-evidence-matrix.md`, `evidence/epic-009-*`.
 - **Sin cambios en archivos propios de D09:** No se modifican `.github/workflows/ci.yml`, `apps/api/src/infrastructure/auth/session-worker.ts`, `better-auth.adapter.ts`, `apps/web/src/components/SessionGate.tsx` ni las migraciones `0010`–`0013`.
-- **Costo económico:** US$ 0. Reutiliza Chromium/Playwright locales, PostgreSQL 18 local, `GrafanaLabs.k6` local (`winget`, gratuito) y planes gratuitos de GitHub Actions / Cloudflare.
+- **Costo económico:** US$ 0. Reutiliza Chromium/Playwright locales, PostgreSQL 18 local, `GrafanaLabs.k6` local (`winget`, gratuito) y planes gratuitos de GitHub Actions / Cloudflare. La corrección de CI propuesta no añade servicios ni dependencias.
 - **Fuera de alcance:** Modificar flujo Google OAuth (D09), rediseño visual `feature/ui-ux-redesign`, pruebas de carga contra producción o Google, y despliegue productivo automático sin autorización Nivel E.
 
 ## Authorization
 
-Planificación OpenSpec Nivel C en rama `feature/epic-009-quality-hardening` dentro del worktree `.local-dev/worktrees/archive-list-student-review-notifications`, autorizada por el usuario tras la fase de indagación. La implementación en código, scripts ejecutables, workflows y pruebas (Nivel D) permanece detenida hasta recibir autorización explícita posterior a la revisión de estos artefactos.
+Planificación OpenSpec Nivel C en la rama `feature/epic-009-quality-hardening`, autorizada por el usuario para incorporar el diagnóstico y la propuesta de corrección del fallo E2E. La implementación en código, scripts ejecutables, workflows y pruebas (Nivel D) permanece detenida hasta recibir autorización explícita posterior a la revisión de estos artefactos.

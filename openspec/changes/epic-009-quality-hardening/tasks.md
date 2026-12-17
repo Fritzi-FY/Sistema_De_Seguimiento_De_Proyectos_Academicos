@@ -29,15 +29,17 @@
 
 ## Bloque 4: Pruebas End to End Consolidadas
 
-- [x] 4.1 Implementar suite E2E consolidada en `tests/e2e/critical-flows.e2e.mjs` (Playwright 1.62.1 + Chromium local + Vite + `sessionFetch` + PostgreSQL aislado, 0 mocks HTTP) cubriendo: login/logout y seguridad de cookies, aislamiento horizontal/vertical, proyectos + Kanban + vista Lista paginada + persistencia tras reload, revisiones docentes + notificaciones inbox, historial de auditoría y degradación `503` del asistente IA.
-  - **Prueba:** Ejecución real end-to-end contra PostgreSQL efímero local con salida 100% aprobada y reporte JSON/capturas en `evidence/epic-009-e2e/`.
+- [ ] 4.1 Implementar y verificar la suite E2E consolidada en `tests/e2e/critical-flows.e2e.mjs` (Playwright 1.62.1 + Chromium local + Vite + `sessionFetch` + PostgreSQL aislado, 0 mocks HTTP) cubriendo: login/logout y seguridad de cookies, aislamiento horizontal/vertical, proyectos + Kanban + vista Lista paginada + persistencia tras reload, revisiones docentes + notificaciones inbox, historial de auditoría y degradación `503` del asistente IA.
+  - **Prueba:** Ejecución real end-to-end contra PostgreSQL efímero local y ejecución exitosa del job de Actions, con reporte JSON/capturas en `evidence/epic-009-e2e/`. Evidencia actual: los runs `49985247903` y `49986325702` fallan en `pg_ctl start`; por tanto, el criterio de verificación no está satisfecho.
+- [ ] 4.2 Hacer determinista y diagnosticable el arranque PostgreSQL en `tests/e2e/critical-flows.e2e.mjs`: configurar el socket Unix dentro del directorio temporal del test y adjuntar/conservar el log de PostgreSQL si `pg_ctl start` falla. Tratar el socket global no escribible como hipótesis hasta confirmar el log.
+  - **Prueba:** Reproducir el comando E2E en CI con PostgreSQL 18; confirmar que `pg_ctl` arranca con socket aislado y que el job completa todos los flujos. Para una falla persistente, el artefacto debe incluir el error de PostgreSQL sin secretos y la tarea queda pendiente.
 
 ## Bloque 5: Pipelines CI/CD Automatizados (Sin Conflicto con `ci.yml`)
 
 - [x] 5.1 Crear `.github/workflows/security-and-contracts.yml` con auditoría de dependencias (`npm audit`), escaneo de patrones de secretos y pruebas de contrato OpenAPI + política de caché.
   - **Prueba:** Validación YAML/act o ejecución local equivalente de los comandos del workflow (`npm audit`, script de escaneo de secretos, tests OpenAPI/caché).
-- [x] 5.2 Crear `.github/workflows/e2e.yml` ejecutando la suite Playwright consolidada en `ubuntu-latest` contra servicio PostgreSQL 18 efímero.
-  - **Prueba:** Validación de comandos del workflow con PostgreSQL local y `npm run build`.
+- [ ] 5.2 Crear y verificar `.github/workflows/e2e.yml` ejecutando la suite Playwright consolidada en `ubuntu-latest` contra PostgreSQL 18 efímero.
+  - **Prueba:** El build ya finaliza, pero el job `49986325702` sigue fallando en el paso E2E con error de inicio PostgreSQL. Mantener pendiente hasta que un run real posterior complete el test E2E; la validación del build por sí sola no acredita el workflow.
 - [x] 5.3 Crear `.github/workflows/load-test.yml` (`workflow_dispatch` manual con guarda de URL staging) y `.github/workflows/cd.yml` (despliegue Wrangler a staging/producción con migraciones explícitas, smoke test post-despliegue y procedimiento de rollback).
   - **Prueba:** Validación sintáctica de workflows y verificación local de script smoke check (`scripts/smoke-check.mjs`) contra Worker local.
 

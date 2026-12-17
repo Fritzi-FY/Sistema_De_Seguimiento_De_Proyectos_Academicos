@@ -67,6 +67,9 @@ Conforme a `docs/06-test-strategy.md` §6.4:
 ## 4. Pruebas End to End Consolidadas (`tests/e2e/`)
 
 - Reutilizar el patrón probado en `scripts/review-notification-inbox.e2e.mjs` (Playwright 1.62.1 + Chromium local `chromium-1228` + Vite middleware + `sessionFetch` + PostgreSQL aislado, **cero mocks HTTP**).
+- **Incidente de CI observado:** El job `Consolidated Playwright E2E (PostgreSQL 18 + Workerd/SessionFetch)` falló en `pg_ctl start` con `could not start server` en los commits `e798590` y `b7d57af`. En la segunda ejecución, la instalación de Chromium y la compilación sí finalizaron; el mismo error permaneció en el paso de E2E. Los logs de Actions no incluyen el contenido de `postgres.log`, y el bloque `finally` del test elimina el directorio temporal; por ello la causa interna sigue sin confirmación.
+- **Cambio técnico propuesto (pendiente de Nivel D):** Pasar `-k <tempRoot>` en las opciones de `pg_ctl` para que el socket Unix quede en el directorio temporal de datos del test, evitando depender de la ubicación global configurada por el paquete del runner. Al fallar el inicio, leer y adjuntar el contenido de `postgres.log` al error y conservar una copia saneada en la evidencia E2E antes de eliminar el directorio temporal. La ejecución posterior debe confirmar si un socket global no escribible era la causa; si el log muestra otra causa, detenerse y revisar la propuesta antes de ampliar el cambio.
+- **Límites de evidencia:** El mensaje `pg_ctl` por sí solo demuestra que el proceso no arrancó, pero no atribuye la causa. El cambio previo de Playwright abordó una inquietud distinta y no debe presentarse como solución de este fallo. No se modificarán permisos globales del runner, servicios externos ni versiones de PostgreSQL para ocultar el error.
 - Organizar `tests/e2e/critical-flows.e2e.mjs` con casos independientes y aserciones reales en DOM, cookies, respuestas HTTP y SQL:
   1. Autenticación Better Auth (correo verificado + contraseña sintética), cookie `HttpOnly`/`Secure`/`SameSite=Lax`, `localStorage.length === 0`, rechazo de `X-Dev-*` en modo sesión.
   2. Aislamiento horizontal y vertical: usuario B no ve proyecto de usuario A (`404`); docente no asignado no puede responder revisión; logout revoca sesión.
@@ -74,6 +77,7 @@ Conforme a `docs/06-test-strategy.md` §6.4:
   4. Revisión docente y notificaciones: alumno solicita revisión → docente aprueba / solicita cambios → alumno verifica bandeja paginada por cursor.
   5. Auditoría: historial de actividad muestra eventos `CREATED`/`MOVED` sin secretos.
   6. Degradación controlada de IA: sin `OPENROUTER_API_KEY`, el asistente responde estado controlado `503` y el tablero Kanban sigue operativo.
+- La suite y su workflow se consideran validados únicamente después de que el paso `Run consolidated E2E critical flows` termine exitosamente con PostgreSQL 18 efímero; que `npm ci`, la descarga de Chromium y el build pasen no sustituye esa comprobación.
 
 ---
 
