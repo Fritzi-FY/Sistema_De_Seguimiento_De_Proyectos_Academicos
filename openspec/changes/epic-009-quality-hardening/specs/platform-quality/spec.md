@@ -61,6 +61,12 @@ The system SHALL provide a consolidated, reproducible End-to-End browser test su
 - **THEN** it SHALL verify secure session login/logout (`HttpOnly`, `Secure`, `SameSite=Lax`, zero tokens in `localStorage`), horizontal and vertical access isolation, project creation, Kanban board/column/task mutations, paginated task list filters, teacher review request/response, student notification inbox pagination, task activity audit trail, and graceful `503` degradation when the AI provider is unconfigured
 - **AND** SHALL emit structured machine-readable results distinguishing local execution from remote staging
 
+#### Scenario: PostgreSQL fixture starts with isolated socket and actionable failure evidence
+- **WHEN** the consolidated E2E suite starts its ephemeral PostgreSQL instance in CI
+- **THEN** it SHALL place the Unix-domain socket in a writable directory owned by the test process rather than rely on a runner-global socket directory
+- **AND** if `pg_ctl` fails to start the instance, it SHALL preserve and report the PostgreSQL server log in the E2E evidence before temporary-file cleanup
+- **AND** the failure report SHALL not include credentials or claim a root cause that the PostgreSQL log does not establish
+
 ### Requirement: Full-stack scalability readiness
 Frontend bundling, backend data access, and PostgreSQL query execution SHALL avoid unbounded payloads, per-item N+1 project lookups, and unindexed hot query paths within free-tier constraints.
 
