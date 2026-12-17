@@ -18,13 +18,15 @@ jobs:
       NODE_ENV: development
       IS488_PG_BIN: /usr/lib/postgresql/18/bin
     steps:
-      - name: Install PostgreSQL 18 binaries
+      - name: Install system prerequisites (PostgreSQL 18, openssl, Chromium system deps)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends postgresql-18
-
-      - name: Install system prerequisites (openssl, chromium dependencies)
-        run: sudo apt-get install -y --no-install-recommends ca-certificates curl openssl xz-utils
+          sudo apt-get install -y --no-install-recommends \
+            postgresql-18 \
+            ca-certificates curl openssl xz-utils \
+            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libasound2t64
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -38,13 +40,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright package and Chromium browser
-        run: |
-          npm install --no-save playwright@1.62.1
-          node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Install Playwright package
+        run: npm install --no-save playwright@1.62.1
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright@1.62.1 install chromium
 
       - name: Build shared and frontend artifacts
-        run: npm run build -w @is488/shared && npm run build -w @is488/web
+        run: |
+          npm run build -w @is488/shared
+          npm run build -w @is488/web
 
       - name: Run consolidated E2E critical flows
         env:
