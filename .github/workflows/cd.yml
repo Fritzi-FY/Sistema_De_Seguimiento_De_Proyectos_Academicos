@@ -1,0 +1,99 @@
+name: Continuous Delivery (Staging / Production)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+      base_url:
+        description: 'Public HTTPS URL for post-deployment smoke check'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  pre-deploy-gates:
+    name: Pre-deploy Verification Gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Quality gates and build
+        run: |
+          npm run format:check
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+
+  deploy-cloudflare:
+    name: Deploy to Cloudflare (${{ inputs.environment || 'staging' }})
+    needs: pre-deploy-gates
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'staging' }}
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies and build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Verify pending SQL migrations (plan)
+        if: secrets.MIGRATION_DATABASE_URL != ''
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: npm run migrate:plan -w @is488/api
+
+      - name: Deploy Worker with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/api
+          command: deploy --env ${{ inputs.environment }}
+
+      - name: Post-deploy lightweight smoke checks (/api/health & /api/openapi.json)
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+        run: node scripts/smoke-check.mjs
+
+      - name: Record deployment revision in Job Summary
+        run: |
+          {
+            echo "### Deployment Record";
+            echo "- Environment: ${{ inputs.environment }}";
+            echo "- Commit: ${{ github.sha }}";
+            echo "- Timestamp (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)";
+            echo "- Rollback command: \`npx wrangler rollback --env ${{ inputs.environment }}\`";
+          } >> "$GITHUB_STEP_SUMMARY"
