@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { approvedReview, verifyDelivery } from './qa-delivery-gate.mjs';
+import { approvedOwnerReview, approvedReview, verifyDelivery } from './qa-delivery-gate.mjs';
 
 const sha = 'a'.repeat(40);
 const head = 'b'.repeat(40);
@@ -10,7 +10,13 @@ const pull = {
   merge_commit_sha: sha,
   base: { ref: 'main' },
   head: { sha: head },
-  user: { login: 'author' },
+  user: { login: 'author', id: 42 },
+};
+const ownerReview = {
+  user: { id: 42 },
+  body: `IS488 OWNER REVIEW APPROVED ${head}`,
+  created_at: '2026-01-01T11:00:00Z',
+  updated_at: '2026-01-01T11:00:00Z',
 };
 const contexts = [
   'Validate OpenSpec Specifications',
@@ -48,6 +54,9 @@ function fixture(overrides = {}) {
       );
     if (path.includes('/commits/') && path.includes('/pulls')) return [pull];
     if (path.includes('/reviews')) return overrides.reviews ?? [approval];
+    if (path.endsWith('/issues/7/comments?per_page=100'))
+      return overrides.comments ?? [ownerReview];
+    if (path === '/repos/owner/repo') return { owner: { id: 42 } };
     if (path.includes('/deployments?')) return overrides.deployments ?? [];
     if (path.includes('/actions/workflows/')) {
       const isE2E = path.includes('/e2e.yml/');
@@ -101,6 +110,57 @@ describe('QA delivery gate', () => {
         pull,
       ),
       false,
+    );
+  });
+  it('accepts an exact owner review of the PR head and rejects invalid evidence', async () => {
+    assert.deepEqual(
+      await verifyDelivery({ repository: 'owner/repo', sha, get: fixture({ reviews: [] }) }),
+      {
+        pull: 7,
+        sha,
+      },
+    );
+    for (const comment of [
+      { ...ownerReview, body: `IS488 OWNER REVIEW APPROVED ${sha}` },
+      { ...ownerReview, user: { id: 43 } },
+      { ...ownerReview, updated_at: '2026-01-01T12:01:00Z' },
+    ]) {
+      assert.equal(approvedOwnerReview([comment], pull, 42), false);
+    }
+    assert.equal(approvedOwnerReview([ownerReview], pull, undefined), false);
+    await assert.rejects(
+      verifyDelivery({
+        repository: 'owner/repo',
+        sha,
+        get: fixture({ reviews: [], comments: [] }),
+      }),
+    );
+  });
+  it('accepts the solo policy only with a pull request rule and all required checks', async () => {
+    const rules = [
+      { type: 'pull_request', parameters: { required_approving_review_count: 0 } },
+      {
+        type: 'required_status_checks',
+        parameters: { required_status_checks: contexts.map((context) => ({ context })) },
+      },
+    ];
+    await verifyDelivery({ repository: 'owner/repo', sha, get: fixture({ rules, reviews: [] }) });
+    await assert.rejects(
+      verifyDelivery({
+        repository: 'owner/repo',
+        sha,
+        get: fixture({ rules: rules.slice(1), reviews: [] }),
+      }),
+    );
+  });
+  it('does not allow an owner statement to override a request for changes', async () => {
+    await assert.rejects(
+      verifyDelivery({
+        repository: 'owner/repo',
+        sha,
+        get: fixture({ reviews: [{ ...approval, state: 'CHANGES_REQUESTED' }] }),
+      }),
+      /requested changes/,
     );
   });
 });

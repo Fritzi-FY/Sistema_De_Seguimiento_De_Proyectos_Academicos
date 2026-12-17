@@ -21,6 +21,20 @@ export function approvedReview(reviews, pull) {
   );
 }
 
+export function approvedOwnerReview(comments, pull, ownerId) {
+  if (!Number.isSafeInteger(ownerId) || ownerId <= 0) return false;
+  return comments.some(
+    (comment) =>
+      comment.user?.id === ownerId &&
+      comment.user?.id === pull.user?.id &&
+      comment.body === `IS488 OWNER REVIEW APPROVED ${pull.head.sha}` &&
+      comment.created_at &&
+      comment.updated_at &&
+      comment.created_at <= pull.merged_at &&
+      comment.updated_at <= pull.merged_at,
+  );
+}
+
 export function latestRun(runs, predicate) {
   return runs.filter(predicate).sort((a, b) => b.id - a.id || b.run_attempt - a.run_attempt)[0];
 }
@@ -31,9 +45,7 @@ export async function verifyDelivery({ repository, sha, get, wait = delay }) {
   const branch = await get(`${base}/branches/main`);
   if (branch.commit.sha !== sha) throw new Error('Candidate is not the current main SHA');
   const rules = await get(`${base}/rules/branches/main?per_page=100`);
-  const reviewRule = rules.find(
-    (rule) => rule.type === 'pull_request' && rule.parameters?.required_approving_review_count >= 1,
-  );
+  const reviewRule = rules.find((rule) => rule.type === 'pull_request');
   const checkRule = rules.find((rule) => rule.type === 'required_status_checks');
   const requiredContexts = new Set(
     checkRule?.parameters?.required_status_checks?.map((check) => check.context) ?? [],
@@ -62,7 +74,26 @@ export async function verifyDelivery({ repository, sha, get, wait = delay }) {
   if (matches.length !== 1) throw new Error('Candidate must be the merge of one main pull request');
   const pull = matches[0];
   const reviews = await get(`${base}/pulls/${pull.number}/reviews?per_page=100`);
-  if (!approvedReview(reviews, pull)) throw new Error('No current approval for the merged PR head');
+  const latestReviews = new Map();
+  for (const review of reviews) {
+    if (!review.user?.login || !review.submitted_at || review.submitted_at > pull.merged_at)
+      continue;
+    if (!['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)) continue;
+    const previous = latestReviews.get(review.user.login);
+    if (!previous || previous.submitted_at < review.submitted_at) {
+      latestReviews.set(review.user.login, review);
+    }
+  }
+  if ([...latestReviews.values()].some((review) => review.state === 'CHANGES_REQUESTED')) {
+    throw new Error('A reviewer requested changes before merge');
+  }
+  if (!approvedReview(reviews, pull)) {
+    const repo = await get(base);
+    const comments = await get(`${base}/issues/${pull.number}/comments?per_page=100`);
+    if (!approvedOwnerReview(comments, pull, repo.owner?.id)) {
+      throw new Error('No current human review for the merged PR head');
+    }
+  }
 
   for (let attempt = 0; attempt < 30; attempt++) {
     const results = await Promise.all(

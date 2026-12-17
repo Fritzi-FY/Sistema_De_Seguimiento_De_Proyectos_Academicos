@@ -1,5 +1,11 @@
 # Propuesta de protección GitHub y entrega QA
 
+## Actualización autorizada: propietario único
+
+El propietario autorizó adaptar la política para desarrollo individual. La integración sigue requiriendo PR hacia `main`, los cinco checks para el SHA definitivo y revisión humana del propietario; se mantienen la protección de la rama y la prohibición de force push. La revisión independiente ya no es obligatoria para este caso y no debe presentarse como realizada. El propietario debe revisar el cambio y registrar personalmente en un comentario del PR, antes del merge, la línea exacta `IS488 OWNER REVIEW APPROVED <SHA-completo-del-head>` con el SHA de 40 caracteres efectivamente revisado. La compuerta CD comprueba la identidad del propietario y autor, el SHA y que el comentario no sea posterior al merge. Una modificación del head exige una nueva revisión y constancia. Esta constancia no sustituye las pruebas ni la autorización humana del despliegue QA. El environment conserva su revisor y sus restricciones de rama; en el escenario de propietario único se permite que esa persona apruebe la ejecución.
+
+Los párrafos siguientes describen la propuesta original y su preparación histórica; esta actualización prevalece sobre la exigencia anterior de una segunda persona.
+
 Estado: propuesta para revisión; no se ha aplicado configuración, publicado código ni desplegado esta versión. El repositorio `Fritzi-FY/Sistema_De_Seguimiento_De_Proyectos_Academicos` es público. GitHub documenta reglas de rama y protección de ambientes con revisores para repositorios públicos en GitHub Free: [reglas de repositorio](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) y [ambientes](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments). La disponibilidad efectiva de las opciones y de las personas revisoras debe comprobarse durante la configuración.
 
 ## Cambios propuestos
