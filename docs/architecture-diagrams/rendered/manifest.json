@@ -1,0 +1,68 @@
+{
+  "at": "2026-12-17T03:24:44.502Z",
+  "diagrams": [
+    {
+      "source": "docs/architecture-diagrams/01-c4-context.mmd",
+      "svg": "docs/architecture-diagrams/rendered/01-c4-context.svg",
+      "png": "docs/architecture-diagrams/rendered/01-c4-context.png",
+      "width": 1400,
+      "height": 636
+    },
+    {
+      "source": "docs/architecture-diagrams/02-c4-containers.mmd",
+      "svg": "docs/architecture-diagrams/rendered/02-c4-containers.svg",
+      "png": "docs/architecture-diagrams/rendered/02-c4-containers.png",
+      "width": 1400,
+      "height": 1412
+    },
+    {
+      "source": "docs/architecture-diagrams/03-deployment-cdn-topology.mmd",
+      "svg": "docs/architecture-diagrams/rendered/03-deployment-cdn-topology.svg",
+      "png": "docs/architecture-diagrams/rendered/03-deployment-cdn-topology.png",
+      "width": 1400,
+      "height": 965
+    },
+    {
+      "source": "docs/architecture-diagrams/04-c4-components-api.mmd",
+      "svg": "docs/architecture-diagrams/rendered/04-c4-components-api.svg",
+      "png": "docs/architecture-diagrams/rendered/04-c4-components-api.png",
+      "width": 1400,
+      "height": 969
+    },
+    {
+      "source": "docs/architecture-diagrams/05-seq-auth-session.mmd",
+      "svg": "docs/architecture-diagrams/rendered/05-seq-auth-session.svg",
+      "png": "docs/architecture-diagrams/rendered/05-seq-auth-session.png",
+      "width": 1400,
+      "height": 737
+    },
+    {
+      "source": "docs/architecture-diagrams/06-seq-kanban-correlation.mmd",
+      "svg": "docs/architecture-diagrams/rendered/06-seq-kanban-correlation.svg",
+      "png": "docs/architecture-diagrams/rendered/06-seq-kanban-correlation.png",
+      "width": 1400,
+      "height": 529
+    },
+    {
+      "source": "docs/architecture-diagrams/07-seq-reviews-notifications.mmd",
+      "svg": "docs/architecture-diagrams/rendered/07-seq-reviews-notifications.svg",
+      "png": "docs/architecture-diagrams/rendered/07-seq-reviews-notifications.png",
+      "width": 1400,
+      "height": 580
+    },
+    {
+      "source": "docs/architecture-diagrams/08-seq-ai-quota-degradation.mmd",
+      "svg": "docs/architecture-diagrams/rendered/08-seq-ai-quota-degradation.svg",
+      "png": "docs/architecture-diagrams/rendered/08-seq-ai-quota-degradation.png",
+      "width": 1400,
+      "height": 1042
+    },
+    {
+      "source": "docs/architecture-diagrams/09-er-database-schema.mmd",
+      "svg": "docs/architecture-diagrams/rendered/09-er-database-schema.svg",
+      "png": "docs/architecture-diagrams/rendered/09-er-database-schema.png",
+      "width": 1400,
+      "height": 969
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+flowchart TB
+    Browser["Navegador Web<br/>React 18 + TypeScript + Vite + Tailwind + dnd-kit"]
+    Edge["Cloudflare Edge<br/>DNS, TLS 1.3, CDN Static Assets (_headers)"]
+    Worker["Cloudflare Worker<br/>Hono API REST + Better Auth 1.7.14"]
+    Shared["@is488/shared<br/>Dominio, Contratos Zod y Puertos"]
+    Hyperdrive["Cloudflare Hyperdrive<br/>Connection Pooling en Borde"]
+    PG[("PostgreSQL 18<br/>Migraciones 0001-0009<br/>Tablas relacionales + Append-only")]
+    OpenRouter["OpenRouter LLM<br/>Detrás de AIProviderPort"]
+
+    Browser -->|GET /assets/* immutable| Edge
+    Browser -->|HTTPS /api/* Cookie HttpOnly| Edge
+    Edge -->|Assets cacheados| Browser
+    Edge -->|Rutas dinámicas /api/*| Worker
+    Worker --> Shared
+    Worker -->|TCP/TLS vía pooler| Hyperdrive
+    Hyperdrive --> PG
+    Worker -->|OpenRouterAIAdapter| OpenRouter

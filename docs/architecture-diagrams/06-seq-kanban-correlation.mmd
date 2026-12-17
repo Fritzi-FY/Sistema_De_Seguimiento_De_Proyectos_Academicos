@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    actor U as Integrante Autorizado
+    participant SPA as React SPA (KanbanBoard)
+    participant API as Hono Route (/tasks/:id/move)
+    participant UC as MoveTaskUseCase
+    participant Store as KanbanSqlStore (SqlSession)
+    participant PG as PostgreSQL
+
+    U->>SPA: Arrastra tarea a columna destino (dnd-kit)
+    SPA->>API: POST /api/projects/:pid/tasks/:tid/move (X-Correlation-ID: UUID)
+    API->>API: normalizeTaskActivityCorrelation(header)
+    API->>UC: execute({ projectId, taskId, targetColumnId, correlationId })
+    UC->>Store: moveTask(...)
+    Store->>PG: BEGIN + SET LOCAL search_path y statement_timeout 5s
+    Store->>PG: SELECT projects FOR NO KEY UPDATE + memberships FOR SHARE
+    Store->>PG: Reordena order_index (UNIQUE DEFERRABLE INITIALLY DEFERRED)
+    Store->>PG: INSERT INTO task_activity (action='MOVED', correlation_id) [append-only]
+    Store->>PG: COMMIT
+    PG-->>Store: Commit confirmado
+    Store-->>UC: Tarea movida
+    UC-->>API: 200 JSON (Cache-Control: no-store, Vary: Cookie)
+    API-->>SPA: Actualiza estado tablero

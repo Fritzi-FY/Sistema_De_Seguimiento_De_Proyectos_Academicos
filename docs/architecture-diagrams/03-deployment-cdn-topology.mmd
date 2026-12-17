@@ -1,0 +1,26 @@
+flowchart LR
+    subgraph Client["Cliente / Navegador"]
+        UserReq["Peticiones HTTP"]
+    end
+
+    subgraph CF["Cloudflare Edge & CDN"]
+        Assets["/assets/* (JS/CSS hash Vite)<br/>Cache-Control: public, max-age=31536000, immutable"]
+        HTML["/ , /index.html<br/>Cache-Control: no-cache, must-revalidate"]
+        OpenAPI["GET /api/openapi.json<br/>Cache-Control: public, max-age=300, swr=60"]
+        PrivateAPI["/api/projects*, /api/auth/*, /api/review-notifications<br/>Cache-Control: no-store / private, no-store<br/>Vary: Cookie"]
+    end
+
+    subgraph Envs["Ambientes Aislados"]
+        Local["Local<br/>Vite + Wrangler/sessionFetch + PG18 Loopback<br/>Playwright E2E + k6 Local"]
+        Staging["Staging<br/>Worker Aislado + Hyperdrive + PG Staging<br/>k6 Carga Controlada (50 VUs)"]
+        Prod["Producción<br/>Solo desde main tras CI Verde<br/>Smoke Check /api/health + Rollback Wrangler"]
+    end
+
+    UserReq --> Assets
+    UserReq --> HTML
+    UserReq --> OpenAPI
+    UserReq --> PrivateAPI
+    PrivateAPI --> Staging
+    PrivateAPI --> Prod
+    Local -.->|Promoción vía PR + CI| Staging
+    Staging -.->|Aprobación Nivel E + CD| Prod
