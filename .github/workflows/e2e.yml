@@ -13,15 +13,18 @@ jobs:
   e2e-playwright:
     name: Consolidated Playwright E2E (PostgreSQL 18 + Workerd/SessionFetch)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    container: postgres:18
+    timeout-minutes: 20
     env:
       NODE_ENV: development
       IS488_PG_BIN: /usr/lib/postgresql/18/bin
-      IS488_SQL_ADMIN_USER: is488_e2e_admin
     steps:
-      - name: Install system prerequisites (git, curl, openssl, chromium dependencies)
-        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl openssl xz-utils
+      - name: Install PostgreSQL 18 binaries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-18
+
+      - name: Install system prerequisites (openssl, chromium dependencies)
+        run: sudo apt-get install -y --no-install-recommends ca-certificates curl openssl xz-utils
 
       - name: Checkout repository
         uses: actions/checkout@v4
