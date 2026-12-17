@@ -57,6 +57,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
   activityFetcher,
 }) => {
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const [displayMembers, setDisplayMembers] = useState<MembershipResponse[]>([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<TaskPriorityDto>('MEDIUM');
@@ -68,6 +69,10 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
   const mountedRef = useRef(true);
   const operationRef = useRef(0);
   const titleInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setDisplayMembers([]);
+  }, [isOpen, task?.id, task?.projectId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -232,10 +237,12 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
             {task.assigneeIds.length === 0 ? (
               <p className="text-xs text-foreground-secondary">Sin responsables asignados.</p>
             ) : (
-              <ul className="space-y-1 font-mono text-xs text-foreground-secondary">
+              <ul className="space-y-1 text-xs text-foreground-secondary">
                 {task.assigneeIds.map((id) => (
                   <li key={id} className="break-all">
-                    {id}
+                    {displayMembers.find(
+                      (member) => member.projectId === task.projectId && member.userId === id,
+                    )?.name || 'Integrante'}
                   </li>
                 ))}
               </ul>
@@ -250,12 +257,14 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
             onChange={setAssigneeIds}
             disabled={submitting}
             membersFetcher={membersFetcher}
+            onMembersLoaded={setDisplayMembers}
           />
 
           <TaskActivityHistory
             projectId={task.projectId}
             taskId={task.id}
             fetcher={activityFetcher}
+            members={displayMembers}
           />
 
           <div aria-live="polite" className="min-h-5 text-sm text-foreground-secondary">

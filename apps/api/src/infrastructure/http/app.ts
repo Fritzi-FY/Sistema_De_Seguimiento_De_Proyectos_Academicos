@@ -57,6 +57,8 @@ import { InMemoryTaskListAdapter } from '../adapters/repositories/in-memory-task
 import { createHealthRouter } from './routes/health.route.js';
 import { createProjectsRouter } from './routes/projects.route.js';
 import { createProjectMembersRouter } from './routes/project-members.route.js';
+import type { ProjectParticipantDirectory } from '../../application/ports/project-participant-directory.port.js';
+import { PostgresqlProjectParticipantDirectory } from '../postgresql/project-participant-directory.js';
 import { createBoardRouter } from './routes/board.route.js';
 import { createTasksRouter } from './routes/tasks.route.js';
 import { openApiSpec } from '../openapi/openapi.contract.js';
@@ -102,6 +104,8 @@ export interface AppOptions {
   clock?: SystemClockPort;
   projectRepository?: ProjectRepositoryPort;
   membershipRepository?: MembershipRepositoryPort;
+  participantDirectory?: ProjectParticipantDirectory;
+  enableParticipantDirectory?: boolean;
   projectCreationPort?: ProjectCreationPort;
   kanbanStorage?: InMemoryKanbanProjectStorage;
   boardRepository?: BoardRepositoryPort;
@@ -176,6 +180,19 @@ export function createApp(options: AppOptions = {}) {
     memoryMemberships,
     new PostgresqlMembershipRepository(),
   );
+  const participantDirectory = options.enableParticipantDirectory
+    ? selectPort<ProjectParticipantDirectory>(
+        options.participantDirectory ?? {
+          async findEligibleByEmail() {
+            return null;
+          },
+          async findNamesByIds() {
+            return new Map();
+          },
+        },
+        new PostgresqlProjectParticipantDirectory(),
+      )
+    : options.participantDirectory;
 
   // ── Adaptador de creación coordinada: recibe las mismas referencias de Map ────────────
   const projectCreationPort = selectPort<ProjectCreationPort>(
@@ -423,6 +440,7 @@ export function createApp(options: AppOptions = {}) {
     createProjectMembersRouter(membershipRepository, projectRepository, clock, {
       nodeEnv,
       authentication: routerAuth,
+      directory: participantDirectory,
     }),
   );
 
@@ -513,7 +531,7 @@ export function createApp(options: AppOptions = {}) {
   const aiProvider =
     options.aiProvider ??
     new OpenRouterAIAdapter({
-      apiKey: options.openRouterApiKey ?? process.env.OPENROUTER_API_KEY,
+      apiKey: options.openRouterApiKey,
       model: options.openRouterModel,
     });
 

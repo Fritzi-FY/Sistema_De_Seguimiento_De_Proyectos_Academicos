@@ -11,6 +11,7 @@ export function TaskAssigneePicker({
   onChange,
   disabled = false,
   membersFetcher = getMembers,
+  onMembersLoaded,
   legend = 'Editar responsables',
 }: {
   projectId: string;
@@ -19,6 +20,7 @@ export function TaskAssigneePicker({
   onChange: (ids: string[]) => void;
   disabled?: boolean;
   membersFetcher?: (projectId: string) => Promise<MembershipResponse[]>;
+  onMembersLoaded?: (members: MembershipResponse[]) => void;
   legend?: string;
 }) {
   const [members, setMembers] = useState<MembershipResponse[]>([]);
@@ -34,13 +36,18 @@ export function TaskAssigneePicker({
     void (async () => {
       try {
         const result = await membersFetcher(projectId);
-        if (current)
-          setMembers(
-            result.filter((member) => member.projectId === projectId && member.status === 'active'),
+        if (current) {
+          const activeMembers = result.filter(
+            (member) => member.projectId === projectId && member.status === 'active',
           );
+          setMembers(activeMembers);
+          onMembersLoaded?.(activeMembers);
+        }
       } catch (err) {
-        if (current)
+        if (current) {
+          onMembersLoaded?.([]);
           setError(err instanceof Error ? err.message : 'No se pudieron consultar los miembros');
+        }
       } finally {
         if (current) setLoading(false);
       }
@@ -48,7 +55,7 @@ export function TaskAssigneePicker({
     return () => {
       current = false;
     };
-  }, [projectId, membersFetcher, retry]);
+  }, [projectId, membersFetcher, onMembersLoaded, retry]);
 
   return (
     <fieldset
@@ -99,7 +106,7 @@ export function TaskAssigneePicker({
                 className="h-5 w-5 shrink-0 rounded border-border-strong accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               />
               <span className="font-mono text-xs text-foreground">
-                {id}
+                {members.find((member) => member.userId === id)?.name || 'Integrante'}
                 {!compatible
                   ? ' (no disponible para asignar)'
                   : !active

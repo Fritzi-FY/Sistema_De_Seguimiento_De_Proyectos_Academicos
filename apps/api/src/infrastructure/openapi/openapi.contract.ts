@@ -1333,17 +1333,26 @@ export const openApiSpec = {
         ],
       },
       AddMemberRequest: {
-        type: 'object',
-        properties: {
-          userId: { type: 'string', format: 'uuid', description: 'UUID del usuario a agregar.' },
-          role: {
-            type: 'string',
-            enum: ['collaborator'],
-            description: 'Solo se acepta "collaborator". El rol "owner" es asignado internamente.',
+        oneOf: [
+          {
+            type: 'object',
+            properties: {
+              userId: { type: 'string', format: 'uuid' },
+              role: { type: 'string', enum: ['collaborator'] },
+            },
+            required: ['userId', 'role'],
+            additionalProperties: false,
           },
-        },
-        required: ['userId', 'role'],
-        additionalProperties: false,
+          {
+            type: 'object',
+            properties: {
+              email: { type: 'string', format: 'email', pattern: '^[^@\\s]+@unsch\\.edu\\.pe$' },
+              role: { type: 'string', enum: ['collaborator'] },
+            },
+            required: ['email', 'role'],
+            additionalProperties: false,
+          },
+        ],
       },
       MembershipResponse: {
         type: 'object',
@@ -1351,6 +1360,7 @@ export const openApiSpec = {
           id: { type: 'string', format: 'uuid' },
           projectId: { type: 'string', format: 'uuid' },
           userId: { type: 'string', minLength: 1 },
+          name: { type: 'string', minLength: 1 },
           role: { type: 'string', enum: ['owner', 'collaborator'] },
           status: { type: 'string', enum: ['active', 'removed'] },
           removedAt: { type: ['string', 'null'], format: 'date-time' },

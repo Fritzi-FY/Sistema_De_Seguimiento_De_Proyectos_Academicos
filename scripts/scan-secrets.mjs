@@ -1,12 +1,9 @@
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import process from 'node:process';
 import console from 'node:console';
-
-const trackedFiles = execSync('git ls-files', { encoding: 'utf8' })
-  .split(/\r?\n/)
-  .map((f) => f.trim())
-  .filter(Boolean);
+import { pathToFileURL } from 'node:url';
 
 const patterns = [
   { name: 'OpenRouter API key', regex: /sk-or-v1-[a-zA-Z0-9]{20,}/ },
@@ -21,33 +18,78 @@ const patterns = [
   },
 ];
 
-const findings = [];
-for (const file of trackedFiles) {
-  if (file === 'scripts/scan-secrets.mjs' || /\.(png|jpg|jpeg|svg|ico|woff2?)$/i.test(file)) {
-    continue;
-  }
-  let content;
-  try {
-    content = readFileSync(file, 'utf8');
-  } catch {
-    continue;
-  }
-  const lines = content.split(/\r?\n/);
-  lines.forEach((line, index) => {
-    for (const rule of patterns) {
-      if (rule.regex.test(line)) {
-        findings.push({ file, line: index + 1, rule: rule.name });
+export function scanContent(file, input) {
+  let content = input;
+  if (file.endsWith('.map')) {
+    try {
+      const map = JSON.parse(content);
+      if (Array.isArray(map.sources) && Array.isArray(map.sourcesContent)) {
+        const source = '../node_modules/jose/dist/webapi/key/import.js';
+        const marker = '-----BEGIN ' + 'PRIVATE KEY-----';
+        const literal = `pkcs8.indexOf("${marker}")`;
+        map.sourcesContent = map.sourcesContent.map((item, index) =>
+          map.sources[index] === source && typeof item === 'string'
+            ? item.replaceAll(literal, 'pkcs8.indexOf([known PEM header literal])')
+            : item,
+        );
+        content = JSON.stringify(map);
       }
+    } catch {
+      // Non-JSON files and malformed maps are still scanned unchanged.
+    }
+  }
+  const findings = [];
+  content.split(/\r?\n/).forEach((line, index) => {
+    for (const rule of patterns) {
+      if (rule.regex.test(line)) findings.push({ file, line: index + 1, rule: rule.name });
     }
   });
+  return findings;
 }
 
-if (findings.length > 0) {
-  console.error('Secret scan detected prohibited patterns:');
-  for (const f of findings) {
-    console.error(` - ${f.file}:${f.line} (${f.rule})`);
+function run() {
+  const files = execSync('git ls-files --cached --others --exclude-standard -z', {
+    encoding: 'utf8',
+  })
+    .split('\0')
+    .map((f) => f.trim())
+    .filter(Boolean);
+  function includeBuild(directory) {
+    if (!existsSync(directory)) return;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const file = join(directory, entry.name).replaceAll('\\', '/');
+      if (entry.isSymbolicLink()) throw new Error(`Symlink in build directory: ${file}`);
+      if (entry.isDirectory()) includeBuild(file);
+      else if (!files.includes(file)) files.push(file);
+    }
   }
-  process.exit(1);
+  includeBuild('.qa-build');
+  includeBuild('apps/web/dist');
+  const findings = [];
+  for (const file of files) {
+    if (file === 'scripts/scan-secrets.mjs' || /\.(png|jpg|jpeg|svg|ico|woff2?|zip)$/i.test(file)) {
+      continue;
+    }
+    let content;
+    try {
+      content = readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    findings.push(...scanContent(file, content));
+  }
+
+  if (findings.length > 0) {
+    console.error('Secret scan detected prohibited patterns:');
+    for (const f of findings) {
+      console.error(` - ${f.file}:${f.line} (${f.rule})`);
+    }
+    process.exit(1);
+  }
+
+  console.log(
+    `Secret scan passed (${files.length} tracked and untracked paths considered, 0 findings; binary images and archives excluded).`,
+  );
 }
 
-console.log(`Secret scan passed (${trackedFiles.length} tracked files checked, 0 findings).`);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

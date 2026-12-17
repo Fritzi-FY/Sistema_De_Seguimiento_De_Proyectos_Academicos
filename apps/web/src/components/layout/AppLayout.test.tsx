@@ -147,7 +147,7 @@ describe('AppLayout', () => {
       </ThemeProvider>,
     );
 
-    expect(screen.getByTestId('session-user')).toHaveTextContent('Estudiante Demo · student');
+    expect(screen.getByTestId('session-user')).toHaveTextContent('Estudiante Demo · Estudiante');
     expect(screen.getByRole('alert')).toHaveTextContent('Error al cerrar sesión');
 
     fireEvent.click(screen.getByTestId('logout'));

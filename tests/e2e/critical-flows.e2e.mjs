@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import process from 'node:process';
 import console from 'node:console';
 import { Buffer } from 'node:buffer';
-/* global localStorage */
+/* global localStorage, window, document, Event */
 const { Headers, Request } = globalThis;
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
@@ -72,7 +72,7 @@ const auditFile = join(tempRoot, 'migrations.jsonl');
 const certFile = join(tempRoot, 'cert.pem');
 const keyFile = join(tempRoot, 'key.pem');
 const bundledWorker = join(tempRoot, 'session.cjs');
-const evidenceDir = resolve(root, 'evidence/epic-009-e2e');
+const evidenceDir = resolve(root, process.env.IS488_E2E_EVIDENCE_DIR ?? 'evidence/epic-009-e2e');
 mkdirSync(evidenceDir, { recursive: true });
 
 let pgStarted = false;
@@ -91,6 +91,13 @@ function recordCheck(name, details = {}) {
 let failure;
 
 try {
+  const migrations = JSON.parse(
+    readFileSync(resolve(root, 'apps/api/migrations/manifest.json'), 'utf8'),
+  );
+  assert.ok(
+    migrations.every((migration) => migration.version <= 13),
+    'Migration 0014 is not authorized',
+  );
   const certGen = spawnSync(
     openssl,
     [
@@ -243,6 +250,20 @@ try {
     );
   }
 
+  const participant = {
+    id: randomUUID(),
+    email: `e2e-${randomUUID()}@unsch.edu.pe`,
+    name: 'Participante sintético E2E',
+  };
+  await sqlClient.query(
+    'INSERT INTO public.auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true)',
+    [participant.id, participant.name, participant.email],
+  );
+  await sqlClient.query(
+    "INSERT INTO public.auth_role_grants(user_id,role,active,granted_by) VALUES($1,'student',true,'e2e-suite')",
+    [participant.id],
+  );
+
   await build({
     entryPoints: [resolve(root, 'apps/api/src/infrastructure/auth/session-worker.ts')],
     outfile: bundledWorker,
@@ -362,7 +383,8 @@ try {
   page.setDefaultTimeout(15000);
   page.on('pageerror', (err) => console.error('PAGEERROR:', err.message));
   page.on('console', (msg) => {
-    if (msg.type() === 'error') console.error('CONSOLE ERROR:', msg.text());
+    if (msg.type() === 'error')
+      console.error('CONSOLE ERROR:', msg.text().replace(/([?&]token=)[^\s&']+/gi, '$1[REDACTED]'));
   });
 
   // 1. Login real en navegador y comprobación de cookies seguras
@@ -388,10 +410,21 @@ try {
   assert.equal(forgedDev, 401);
   recordCheck('1. Secure session login, HttpOnly cookie, zero localStorage, dev headers rejected');
 
+  await page.getByRole('button', { name: 'Mi cuenta', exact: true }).click();
+  await page.getByText('Google institucional no está vinculado.').waitFor();
+  await page.getByRole('button', { name: 'Vincular Google institucional' }).waitFor();
+  await page.screenshot({ path: join(evidenceDir, '04-account-desktop.png'), fullPage: true });
+  recordCheck('1a. Account shows real PostgreSQL Google-link state');
+
   // 2. Creación de proyecto en UI y verificación en PostgreSQL
   await page.getByRole('button', { name: 'Proyectos', exact: true }).click();
   await page.getByRole('button', { name: /Crear Proyecto|Nuevo Proyecto/i }).click();
   await page.getByLabel(/Título del proyecto/i).fill('Proyecto E2E Integral IS488');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.equal(
+    await page.getByLabel(/Título del proyecto/i).inputValue(),
+    'Proyecto E2E Integral IS488',
+  );
   await page.getByLabel(/Código de curso/i).fill('IS488');
   await page.getByRole('button', { name: /Guardar Proyecto/i }).click();
   await page.getByText('Proyecto E2E Integral IS488').waitFor();
@@ -408,6 +441,31 @@ try {
   // 3. Abrir tablero Kanban, crear tarea, moverla vía API con X-Correlation-ID, recargar y validar persistencia
   await page.getByRole('button', { name: 'Ver detalle e integrantes', exact: true }).click();
   await page.getByTestId('kanban-board').waitFor();
+  await page.getByRole('button', { name: 'Agregar Integrante', exact: true }).click();
+  await page.getByLabel('Correo institucional *').fill(participant.email.toUpperCase());
+  await page.getByRole('dialog').getByRole('button', { name: 'Agregar Integrante' }).click();
+  await page.getByTestId(`member-row-${participant.id}`).getByText(participant.name).waitFor();
+  const membersRes = await context.request.get(`${origin}/api/projects/${projectId}/members`);
+  assert.equal(membersRes.status(), 200);
+  assert.ok(
+    (await membersRes.json()).some(
+      (member) => member.userId === participant.id && member.name === participant.name,
+    ),
+  );
+  const persistedMembership = await sqlClient.query(
+    'SELECT 1 FROM public.project_memberships WHERE project_id=$1 AND user_id=$2',
+    [projectId, participant.id],
+  );
+  assert.equal(persistedMembership.rowCount, 1);
+  assert.equal(await page.getByText(participant.id, { exact: true }).count(), 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: join(evidenceDir, '05-project-mobile.png'), fullPage: true });
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    true,
+  );
+  await page.setViewportSize({ width: 1366, height: 900 });
+  recordCheck('2a. Institutional email, resolved name, PostgreSQL membership and mobile width');
   await page.screenshot({ path: join(evidenceDir, '01-kanban-board.png'), fullPage: true });
 
   const boardRes = await context.request.get(`${origin}/api/projects/${projectId}/board`);
@@ -456,6 +514,20 @@ try {
   // Vista Lista paginada y filtros
   await page.getByRole('button', { name: 'Lista', exact: true }).click();
   await page.getByText('Implementar pruebas E2E reales').waitFor();
+  const assigneeFilter = page.getByRole('combobox', { name: 'Responsable', exact: true });
+  assert.match(await assigneeFilter.ariaSnapshot(), /combobox "Responsable"/);
+  await assigneeFilter.selectOption({ label: 'E2E studentA' });
+  const filteredRequest = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === `/api/projects/${projectId}/tasks` &&
+      url.searchParams.get('assigneeId') === actors.studentA.id
+    );
+  });
+  await page.getByRole('button', { name: 'Aplicar filtros' }).click();
+  assert.equal((await filteredRequest).status(), 200);
+  await page.getByText('Implementar pruebas E2E reales').waitFor();
+  assert.equal(await page.getByRole('option', { name: actors.studentA.id }).count(), 0);
   await page.screenshot({ path: join(evidenceDir, '02-task-list-view.png'), fullPage: true });
   recordCheck('3. Kanban persistence across reload, task list view, and correlated audit history');
 
@@ -524,6 +596,14 @@ try {
   await page.getByTestId('session-user').waitFor();
   const outsiderBoard = await context.request.get(`${origin}/api/projects/${projectId}/board`);
   assert.equal(outsiderBoard.status(), 404);
+  const outsiderMembers = await context.request.get(`${origin}/api/projects/${projectId}/members`);
+  assert.equal(outsiderMembers.status(), 404);
+  const outsiderAdd = await context.request.post(`${origin}/api/projects/${projectId}/members`, {
+    data: { email: participant.email, role: 'collaborator' },
+    headers: { Origin: origin },
+  });
+  assert.ok([403, 404].includes(outsiderAdd.status()));
+  assert.equal((await outsiderAdd.text()).includes(participant.name), false);
 
   // Reingresar studentA y comprobar notificación en UI (espaciar >10s por rate-limit Better Auth en /sign-in/email)
   await page.getByTestId('logout').click();

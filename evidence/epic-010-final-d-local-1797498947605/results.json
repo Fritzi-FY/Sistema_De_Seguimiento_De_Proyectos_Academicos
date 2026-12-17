@@ -1,0 +1,42 @@
+{
+  "at": "2026-12-17T09:17:01.470Z",
+  "environment": "local_ephemeral_postgresql_18 + Vite + sessionFetch + Chromium_Playwright_real",
+  "httpMocksUsed": false,
+  "externalProvidersContacted": false,
+  "passed": true,
+  "checks": [
+    {
+      "name": "1. Secure session login, HttpOnly cookie, zero localStorage, dev headers rejected",
+      "passed": true
+    },
+    {
+      "name": "1a. Account shows real PostgreSQL Google-link state",
+      "passed": true
+    },
+    {
+      "name": "2. Project creation via real UI + PostgreSQL + private cache headers",
+      "passed": true
+    },
+    {
+      "name": "2a. Institutional email, resolved name, PostgreSQL membership and mobile width",
+      "passed": true
+    },
+    {
+      "name": "3. Kanban persistence across reload, task list view, and correlated audit history",
+      "passed": true
+    },
+    {
+      "name": "4. AI assistant degrades gracefully with 503 without impacting Kanban",
+      "passed": true
+    },
+    {
+      "name": "5. Teacher review, vertical/horizontal isolation, and student inbox notification",
+      "passed": true
+    },
+    {
+      "name": "6. Public OpenAPI selective caching verified",
+      "passed": true
+    }
+  ],
+  "failure": null
+}

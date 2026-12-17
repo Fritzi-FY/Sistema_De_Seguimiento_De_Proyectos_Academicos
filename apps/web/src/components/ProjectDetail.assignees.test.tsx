@@ -56,6 +56,7 @@ const board: BoardResponse = {
 const member: MembershipResponse = {
   id: assignee,
   userId: assignee,
+  name: 'Ana Responsable',
   projectId: id,
   role: 'collaborator',
   status: 'active',
@@ -89,7 +90,7 @@ describe('Responsible users in ProjectDetail', () => {
       );
       const boardElement = await screen.findByTestId('kanban-board');
       fireEvent.click(screen.getByRole('button', { name: 'Agregar tarea' }));
-      fireEvent.click(await screen.findByRole('checkbox', { name: assignee }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Ana Responsable' }));
       fireEvent.change(screen.getByLabelText('Título *'), {
         target: { value: 'Asignación verificable' },
       });
@@ -129,7 +130,7 @@ describe('Responsible users in ProjectDetail', () => {
       );
       const boardElement = await screen.findByTestId('kanban-board');
       fireEvent.click(screen.getByRole('button', { name: 'Editar tarea' }));
-      fireEvent.click(await screen.findByRole('checkbox', { name: assignee }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Ana Responsable' }));
       fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
       expect(update).toHaveBeenCalledWith(
         id,
@@ -143,16 +144,18 @@ describe('Responsible users in ProjectDetail', () => {
       expect(screen.getByTestId('kanban-board')).toBe(boardElement);
       await act(async () => failed.reject(new Error('Fallo controlado')));
       expect(screen.getByRole('button', { name: 'Lista' })).toBeEnabled();
-      expect(screen.getByRole('checkbox', { name: assignee })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Ana Responsable' })).toBeChecked();
       fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
       expect(screen.getByRole('button', { name: 'Lista' })).toBeDisabled();
       await act(async () => succeeded.resolve({ ...task, assigneeIds: [assignee] }));
       expect(screen.getByRole('button', { name: 'Lista' })).toBeEnabled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Editar tarea' }));
-      await screen.findByRole('checkbox', { name: assignee });
+      await screen.findByRole('checkbox', { name: 'Ana Responsable' });
       expect(
-        within(screen.getByRole('region', { name: 'Responsables actuales' })).getByText(assignee),
+        within(screen.getByRole('region', { name: 'Responsables actuales' })).getByText(
+          'Ana Responsable',
+        ),
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
     } finally {

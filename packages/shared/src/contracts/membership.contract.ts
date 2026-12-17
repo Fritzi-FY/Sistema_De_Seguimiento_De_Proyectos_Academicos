@@ -7,12 +7,31 @@ import { z } from 'zod';
  * El rol `'owner'` se asigna exclusivamente de forma interna por `CreateProjectUseCase`
  * y nunca debe poder enviarse desde el cliente.
  */
-export const AddMemberRequestSchema = z.object({
-  userId: z.string().uuid({ message: 'El identificador de usuario debe ser un UUID válido' }),
-  role: z.literal('collaborator').refine((v) => v === 'collaborator', {
-    message: "El rol solo puede ser 'collaborator'. El rol 'owner' es asignado internamente.",
-  }),
-});
+export const AddMemberEmailRequestSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email('Ingresa un correo institucional válido')
+      .regex(/^[^@\s]+@unsch\.edu\.pe$/, 'Ingresa un correo institucional @unsch.edu.pe'),
+    role: z.literal('collaborator'),
+  })
+  .strict();
+
+export const AddMemberRequestSchema = z
+  .object({
+    userId: z
+      .string()
+      .uuid({ message: 'El identificador de usuario debe ser un UUID válido' })
+      .optional(),
+    email: AddMemberEmailRequestSchema.shape.email.optional(),
+    role: z.literal('collaborator'),
+  })
+  .strict()
+  .refine((data) => Boolean(data.userId) !== Boolean(data.email), {
+    message: 'Indica un correo institucional o un identificador de usuario',
+  });
 
 export type AddMemberRequest = z.infer<typeof AddMemberRequestSchema>;
 
@@ -25,6 +44,7 @@ export const MembershipResponseSchema = z
     id: z.string().uuid({ message: 'El identificador de membresía debe ser un UUID válido' }),
     projectId: z.string().uuid({ message: 'El identificador de proyecto debe ser un UUID válido' }),
     userId: z.string().min(1, { message: 'El identificador de usuario no puede estar vacío' }),
+    name: z.string().min(1).optional(),
     role: z.enum(['owner', 'collaborator'] as const, {
       message: 'El rol debe ser "owner" o "collaborator"',
     }),

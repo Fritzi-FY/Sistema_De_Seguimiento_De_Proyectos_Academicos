@@ -77,17 +77,21 @@ describe('OpenRouterAIAdapter', () => {
       expect(headers['Content-Type']).toBe('application/json');
       expect(headers['HTTP-Referer']).toBe('https://is488.unsch.edu.pe');
       expect(headers['X-Title']).toBe('IS488 Academic Projects Tracker');
+      const body = JSON.parse(init.body as string);
+      expect(body.model).toBe('openrouter/free');
+      expect(body.provider.max_price).toEqual({ prompt: 0, completion: 0, request: 0 });
+      expect(body.models).toBeUndefined();
     });
 
     it('incluye messages, model, max_tokens y temperature en el body', async () => {
       fetchMock.mockResolvedValueOnce(okResponse(validOpenRouterBody));
-      const adapter = new OpenRouterAIAdapter({ apiKey: 'test-key', model: 'my/model' });
+      const adapter = new OpenRouterAIAdapter({ apiKey: 'test-key', model: 'my/model:free' });
 
       await adapter.generateCompletion(SAMPLE_REQUEST);
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
       const body = JSON.parse(init.body as string) as Record<string, unknown>;
-      expect(body['model']).toBe('my/model');
+      expect(body['model']).toBe('my/model:free');
       expect(body['max_tokens']).toBe(600);
       expect(body['temperature']).toBe(0.3);
       expect(body['response_format']).toEqual({ type: 'json_object' });
@@ -256,21 +260,27 @@ describe('OpenRouterAIAdapter', () => {
   });
 
   describe('API key no configurada', () => {
-    it('lanza AIAuthenticationError si no hay API key (ni config ni env)', async () => {
-      const original = process.env['OPENROUTER_API_KEY'];
-      delete process.env['OPENROUTER_API_KEY'];
+    it('requiere una API key inyectada incluso si existe una variable de entorno', async () => {
+      vi.stubEnv('OPENROUTER_API_KEY', 'synthetic-environment-key');
       const adapter = new OpenRouterAIAdapter();
-
       try {
         await expect(adapter.generateCompletion(SAMPLE_REQUEST)).rejects.toBeInstanceOf(
           AIAuthenticationError,
         );
       } finally {
-        if (original !== undefined) process.env['OPENROUTER_API_KEY'] = original;
+        vi.unstubAllEnvs();
       }
       // fetch no debe haber sido llamado
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+
+  it('rechaza un modelo que no está configurado como gratuito sin contactar al proveedor', async () => {
+    const adapter = new OpenRouterAIAdapter({ apiKey: 'test-key', model: 'provider/paid-model' });
+    await expect(adapter.generateCompletion(SAMPLE_REQUEST)).rejects.toBeInstanceOf(
+      AIProviderUnavailableError,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   describe('respuesta con estructura inesperada', () => {

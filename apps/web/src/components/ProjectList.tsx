@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { ProjectResponse } from '@is488/shared';
-import { FolderKanban, Calendar, Clock, User, PlusCircle, Search, ArrowRight } from 'lucide-react';
+import { FolderKanban, Calendar, Clock, PlusCircle, Search, ArrowRight } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -63,8 +63,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
       return (
         project.title.toLowerCase().includes(query) ||
         project.courseCode.toLowerCase().includes(query) ||
-        (project.description?.toLowerCase().includes(query) ?? false) ||
-        project.creatorId.toLowerCase().includes(query)
+        (project.description?.toLowerCase().includes(query) ?? false)
       );
     });
   }, [projects, searchQuery, statusFilter]);
@@ -271,16 +270,6 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                     </span>
                     <span className="font-mono font-medium text-foreground">
                       {formatUtcDate(project.targetDate)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-foreground-muted">
-                    <span className="flex items-center gap-1">
-                      <User className="h-3 w-3" aria-hidden="true" />
-                      Creador:
-                    </span>
-                    <span className="max-w-[140px] truncate font-mono text-foreground-secondary">
-                      {project.creatorId}
                     </span>
                   </div>
                 </div>

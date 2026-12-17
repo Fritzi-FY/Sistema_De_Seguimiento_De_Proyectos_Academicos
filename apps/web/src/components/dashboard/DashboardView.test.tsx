@@ -527,74 +527,40 @@ describe('DashboardView — admin role', () => {
         now={nowFn}
       />,
     );
-    await waitFor(() => screen.getByRole('note'));
+    expect(
+      await screen.findByRole('article', { name: 'Proyectos visibles: 0' }),
+    ).toBeInTheDocument();
     expect(notifFetcher).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Estado del sistema|Backend operativo/i)).not.toBeInTheDocument();
   });
 
-  it('shows admin note for unknown roles', async () => {
-    render(
-      <DashboardView
-        user={adminUser}
-        projectsFetcher={async () => []}
-        healthFetcher={async () => ({
-          status: 'ok',
-          version: '1.0.0',
-          timestamp: '2026-11-26T06:00:00.000Z',
-        })}
-        now={nowFn}
-      />,
-    );
-    await waitFor(() => {
-      expect(screen.getByRole('note')).toBeInTheDocument();
-    });
-    expect(screen.getByRole('note')).toHaveTextContent(/panel diferenciado/i);
+  it('shows authorized projects for an administrator without development labels', async () => {
+    render(<DashboardView user={adminUser} projectsFetcher={async () => []} now={nowFn} />);
+    expect(await screen.findByText(/Bienvenido/)).toBeInTheDocument();
+    expect(screen.queryByText(/panel diferenciado|en desarrollo/i)).not.toBeInTheDocument();
   });
 });
 
-describe('DashboardView — health section', () => {
-  it('shows backend ok state', async () => {
+describe('DashboardView — academic content', () => {
+  it('does not display or fetch infrastructure diagnostics', async () => {
+    const healthFetcher = vi.fn();
     render(
       <DashboardView
         user={studentUser}
         projectsFetcher={async () => []}
-        healthFetcher={async () => ({
-          status: 'ok',
-          version: '2.0.0',
-          timestamp: '2026-11-26T06:00:00.000Z',
-        })}
+        healthFetcher={healthFetcher}
         notificationsFetcher={async () => emptyNotifications}
         now={nowFn}
       />,
     );
-    await waitFor(() => {
-      expect(screen.getByText('Backend operativo')).toBeInTheDocument();
-      expect(screen.getByText('v2.0.0')).toBeInTheDocument();
-    });
-  });
-
-  it('shows health error and retry button', async () => {
-    const fetcher = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({
-      status: 'ok',
-      version: '1.0.0',
-      timestamp: '2026-11-26T06:00:00.000Z',
-    });
-    render(
-      <DashboardView
-        user={studentUser}
-        projectsFetcher={async () => []}
-        healthFetcher={fetcher}
-        notificationsFetcher={async () => emptyNotifications}
-        now={nowFn}
-      />,
-    );
-    await waitFor(() => expect(screen.getByText('timeout')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado del sistema' }));
-    await waitFor(() => expect(screen.getByText('Backend operativo')).toBeInTheDocument());
+    expect(await screen.findByText(/Bienvenido/)).toBeInTheDocument();
+    expect(screen.queryByText(/Estado del sistema|Backend operativo/)).not.toBeInTheDocument();
+    expect(healthFetcher).not.toHaveBeenCalled();
   });
 });
 
 describe('DashboardView — section independence', () => {
-  it('renders health section even when projects fail', async () => {
+  it('reports project failures without exposing infrastructure diagnostics', async () => {
     render(
       <DashboardView
         user={studentUser}
@@ -611,7 +577,7 @@ describe('DashboardView — section independence', () => {
       />,
     );
     await waitFor(() => {
-      expect(screen.getByText('Backend operativo')).toBeInTheDocument();
+      expect(screen.queryByText('Backend operativo')).not.toBeInTheDocument();
       expect(screen.getByText('No se pudieron cargar los proyectos')).toBeInTheDocument();
     });
   });

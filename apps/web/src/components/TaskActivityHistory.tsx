@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { TaskActivityListResponse } from '@is488/shared';
+import type { MembershipResponse, TaskActivityListResponse } from '@is488/shared';
 import { getTaskActivity } from '../services/task.service.js';
 import { Button } from './ui/index.js';
 
@@ -24,6 +24,7 @@ export function TaskActivityHistory(props: {
   projectId: string;
   taskId: string;
   fetcher?: TaskActivityFetcher;
+  members?: MembershipResponse[];
 }) {
   return <History key={`${props.projectId}/${props.taskId}`} {...props} />;
 }
@@ -32,10 +33,12 @@ function History({
   projectId,
   taskId,
   fetcher = fetchActivity,
+  members = [],
 }: {
   projectId: string;
   taskId: string;
   fetcher?: TaskActivityFetcher;
+  members?: MembershipResponse[];
 }) {
   const [events, setEvents] = useState<TaskActivityListResponse>([]);
   const [loading, setLoading] = useState(true);
@@ -98,7 +101,13 @@ function History({
                 className="break-words border-b border-border pb-2 last:border-b-0"
               >
                 <span className="font-semibold text-foreground">{actions[event.action]}</span> ·{' '}
-                <span>Actor: {event.actorId}</span> ·{' '}
+                <span>
+                  Responsable:{' '}
+                  {members.find(
+                    (member) => member.projectId === projectId && member.userId === event.actorId,
+                  )?.name || 'Integrante'}
+                </span>{' '}
+                ·{' '}
                 <time dateTime={event.createdAt} className="font-mono">
                   {new Date(event.createdAt).toISOString()} (UTC)
                 </time>

@@ -207,18 +207,23 @@ export function SessionGate() {
     };
     window.addEventListener('identity:unauthorized', denied);
     window.addEventListener('identity:verify-unauthorized', verifyUnauthorized);
-    const focus = () => {
-      if (!transitioning.current) {
-        requestCheck(false, { background: userRef.current === null });
+    const revalidateInBackground = () => {
+      if (!transitioning.current && !activeCheck.current && !pendingCheck.current) {
+        requestCheck(false, { background: true });
       }
     };
-    window.addEventListener('focus', focus);
+    const visibility = () => {
+      if (document.visibilityState === 'visible') revalidateInBackground();
+    };
+    window.addEventListener('focus', revalidateInBackground);
+    document.addEventListener('visibilitychange', visibility);
     return () => {
       mounted.current = false;
       invalidateChecks();
       window.removeEventListener('identity:unauthorized', denied);
       window.removeEventListener('identity:verify-unauthorized', verifyUnauthorized);
-      window.removeEventListener('focus', focus);
+      window.removeEventListener('focus', revalidateInBackground);
+      document.removeEventListener('visibilitychange', visibility);
     };
   }, []);
 

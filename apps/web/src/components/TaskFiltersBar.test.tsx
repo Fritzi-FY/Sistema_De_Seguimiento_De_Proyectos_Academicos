@@ -4,6 +4,19 @@ import { TaskFiltersBar } from './TaskFiltersBar.js';
 
 const columnId = '11111111-1111-4111-8111-111111111111';
 const props = {
+  members: [
+    {
+      id: columnId,
+      userId: columnId,
+      projectId: columnId,
+      name: 'Ana',
+      role: 'collaborator' as const,
+      status: 'active' as const,
+      joinedAt: '',
+      updatedAt: '',
+      removedAt: null,
+    },
+  ],
   columns: [
     {
       id: columnId,
@@ -30,8 +43,8 @@ describe('TaskFiltersBar', () => {
     fireEvent.change(screen.getByLabelText('Etiqueta exacta'), { target: { value: '  UX  ' } });
     fireEvent.change(screen.getByLabelText('Columna'), { target: { value: columnId } });
     fireEvent.change(screen.getByLabelText('Prioridad'), { target: { value: 'HIGH' } });
-    fireEvent.change(screen.getByLabelText('Responsable (UUID)'), {
-      target: { value: ` ${columnId} ` },
+    fireEvent.change(screen.getByLabelText('Responsable'), {
+      target: { value: columnId },
     });
     expect(apply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
@@ -48,7 +61,7 @@ describe('TaskFiltersBar', () => {
     expect(screen.getByLabelText('Columna')).toHaveValue('');
     expect(screen.getByLabelText('Prioridad')).toHaveValue('');
     expect(screen.getByLabelText('Etiqueta exacta')).toHaveValue('');
-    expect(screen.getByLabelText('Responsable (UUID)')).toHaveValue('');
+    expect(screen.getByLabelText('Responsable')).toHaveValue('');
   });
 
   it.each([
@@ -79,17 +92,14 @@ describe('TaskFiltersBar', () => {
     expect(apply).toHaveBeenCalledWith({});
   });
 
-  it('rechaza responsable textual y asocia el error sin enviar filtros', () => {
+  it('no ofrece identidades ajenas o incompatibles', () => {
     const apply = vi.fn();
     render(<TaskFiltersBar {...props} onApply={apply} />);
-    fireEvent.change(screen.getByLabelText('Responsable (UUID)'), {
+    expect(screen.getByRole('option', { name: 'Ana' })).toHaveValue(columnId);
+    fireEvent.change(screen.getByLabelText('Responsable'), {
       target: { value: 'dev-student-01' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
-    expect(apply).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveAttribute(
-      'id',
-      screen.getByLabelText('Responsable (UUID)').getAttribute('aria-describedby'),
-    );
+    expect(apply).toHaveBeenCalledWith({});
   });
 });

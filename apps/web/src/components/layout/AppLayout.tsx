@@ -4,7 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   GraduationCap,
-  Layers,
   LogOut,
   Menu,
   UserCheck,
@@ -29,10 +28,8 @@ export interface AppLayoutProps {
   navItems: readonly AppNavItem[];
   breadcrumb: string;
   onSignOut?: () => void;
-  onOpenGoogleLink?: () => void;
   signingOut?: boolean;
   signOutError?: string;
-  version?: string;
   children: React.ReactNode;
 }
 
@@ -46,10 +43,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   navItems,
   breadcrumb,
   onSignOut,
-  onOpenGoogleLink,
   signingOut = false,
   signOutError,
-  version = '0.1.0',
   children,
 }) => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -165,10 +160,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               sidebarCollapsed ? 'justify-center' : 'justify-between'
             }`}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {!sidebarCollapsed && <span>v{version}</span>}
-            </span>
             {!sidebarCollapsed && <Badge variant="neutral">UNSCH</Badge>}
           </div>
         </div>
@@ -213,7 +204,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             </div>
             {renderNavLinks(false, true)}
             <div className="border-t border-border p-4 text-xs text-foreground-muted">
-              Sistema de Seguimiento · v{version}
+              Sistema de Seguimiento
             </div>
           </div>
         </div>
@@ -260,7 +251,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 >
                   <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="max-w-[220px] truncate">
-                    {user.name} · {user.role}
+                    {user.name} ·{' '}
+                    {user.role === 'student'
+                      ? 'Estudiante'
+                      : user.role === 'teacher'
+                        ? 'Docente'
+                        : 'Administrador'}
                   </span>
                 </Badge>
               ) : (
@@ -268,19 +264,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                   <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{devIdentityLabel}</span>
                 </Badge>
-              )}
-
-              {onOpenGoogleLink && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  data-testid="open-google-link"
-                  disabled={signingOut}
-                  onClick={onOpenGoogleLink}
-                  className="min-h-11 lg:min-h-9"
-                >
-                  <span>Vincular Google institucional</span>
-                </Button>
               )}
 
               {onSignOut && (

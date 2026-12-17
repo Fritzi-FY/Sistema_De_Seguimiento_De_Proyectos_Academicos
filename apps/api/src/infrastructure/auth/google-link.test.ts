@@ -25,479 +25,499 @@ const jwksUri = 'https://www.googleapis.com/oauth2/v3/certs';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Institutional Google linking flow (F01-F17)', () => {
-  it('completes full HTTP synthetic flow: password login -> reauthenticate -> start -> callback -> link to same UUID -> Google login', async () => {
-    const { publicKey, privateKey } = await generateKeyPair('RS256');
-    const jwk = { ...(await exportJWK(publicKey)), kid: 'synthetic', alg: 'RS256', use: 'sig' };
-    let nonce = '';
-    let challenge = '';
-    let exchanges = 0;
+  it.each([false, true])(
+    'checks linking through the real composition (forged token: %s)',
+    async (forgedToken) => {
+      const { publicKey, privateKey } = await generateKeyPair('RS256');
+      const jwk = { ...(await exportJWK(publicKey)), kid: 'synthetic', alg: 'RS256', use: 'sig' };
+      let nonce = '';
+      let challenge = '';
+      let exchanges = 0;
 
-    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      const req = new Request(input, init);
-      if (req.url === `${issuer}/.well-known/openid-configuration`) {
-        return Response.json({
-          issuer,
-          authorization_endpoint: `${issuer}/o/oauth2/v2/auth`,
-          token_endpoint: tokenEndpoint,
-          jwks_uri: jwksUri,
-          id_token_signing_alg_values_supported: ['RS256'],
-        });
-      }
-      if (req.url === jwksUri) return Response.json({ keys: [jwk] });
-      if (req.url !== tokenEndpoint) throw new Error(`Unexpected fetch: ${req.url}`);
-      exchanges++;
-      const body = new URLSearchParams(await req.text());
-      const verifier = body.get('code_verifier') ?? '';
-      if (createHash('sha256').update(verifier).digest('base64url') !== challenge) {
-        return Response.json({ error: 'invalid_grant' }, { status: 400 });
-      }
-      const idToken = await new SignJWT({
-        sub: 'google-sub-unsch-001',
-        email: 'student@unsch.edu.pe',
-        email_verified: true,
-        hd: 'unsch.edu.pe',
-        nonce,
-      })
-        .setProtectedHeader({ alg: 'RS256', kid: 'synthetic' })
-        .setIssuer(issuer)
-        .setAudience('synthetic-client')
-        .setIssuedAt()
-        .setExpirationTime('5m')
-        .sign(privateKey);
-      return Response.json({ id_token: idToken, access_token: 'synthetic-access' });
-    });
-
-    const database: {
-      auth_user: Array<Record<string, unknown>>;
-      auth_session: Array<Record<string, unknown>>;
-      auth_account: Array<Record<string, unknown>>;
-      auth_verification: OAuthStateSnapshot[];
-      auth_rate_limit: Array<Record<string, unknown>>;
-    } = {
-      auth_user: [],
-      auth_session: [],
-      auth_account: [],
-      auth_verification: [],
-      auth_rate_limit: [],
-    };
-    const grants: Array<{ user_id: string; role: string; active: boolean }> = [];
-    const linkIntents: Array<{
-      id: string;
-      session_id: string;
-      user_id: string;
-      purpose: 'google-link';
-      reauthenticated_at: number;
-      expires_at: number;
-      state_digest: string | null;
-      state_bound_at: number | null;
-      state_consumed_at: number | null;
-      linked_at: number | null;
-    }> = [];
-
-    const mockPool = {
-      query: async (sqlText: string, values: unknown[] = []) => {
-        if (sqlText.includes('FROM public.auth_role_grants')) {
-          const userId = String(values[0]);
-          const matched = grants.filter((g) => g.user_id === userId && g.active);
-          return { rows: matched, rowCount: matched.length };
-        }
-        return { rows: [], rowCount: 0 };
-      },
-    } as unknown as Pool;
-
-    const factory = memoryAdapter(database);
-    const baseOptions: BetterAuthOptions = {
-      ...authOptions(mockPool, {
-        origin,
-        secret: 'synthetic-secret-for-tests-only-123456789',
-        linkingSchemaReady: true,
-        mail: { sendVerification: async () => {} },
-      }),
-      database: factory,
-      rateLimit: { enabled: false },
-      emailAndPassword: { enabled: true, minPasswordLength: 12, requireEmailVerification: false },
-    };
-
-    const provider = googleOidcConfig({
-      clientId: 'synthetic-client',
-      clientSecret: 'synthetic-secret',
-      institutionalDomain: 'unsch.edu.pe',
-    });
-    const auth = betterAuth({ ...baseOptions, plugins: [genericOAuth({ config: [provider] })] });
-    const ctx = await auth.$context;
-
-    const createdUser = await ctx.internalAdapter.createUser(
-      { email: 'student@unsch.edu.pe', emailVerified: true, name: 'Estudiante UNSCH' },
-      undefined as never,
-    );
-    const targetUuid = createdUser.id;
-    grants.push({ user_id: targetUuid, role: 'student', active: true });
-
-    const passwordHash = await hashPassword('synthetic-password-123');
-    await ctx.internalAdapter.createAccount({
-      userId: targetUuid,
-      providerId: 'credential',
-      accountId: targetUuid,
-      password: passwordHash,
-    });
-
-    const identity: IdentitySessionPort = {
-      current: async (headers) => {
-        const s = await auth.api.getSession({ headers });
-        if (!s || !s.user.emailVerified) return null;
-        const g = grants.find((row) => row.user_id === s.user.id && row.active);
-        if (!g) return null;
-        return {
-          userId: s.user.id,
-          role: g.role as 'student',
-          email: s.user.email,
-          name: s.user.name,
-          expiresAt: s.session.expiresAt.toISOString(),
-        };
-      },
-      login: async (input, headers) =>
-        auth.handler(
-          new Request(`${origin}/api/auth/sign-in/email`, {
-            method: 'POST',
-            headers: new Headers({
-              ...Object.fromEntries(headers),
-              'content-type': 'application/json',
-              origin,
-            }),
-            body: JSON.stringify({ ...input, rememberMe: false }),
-          }),
-        ),
-      logout: async () => new Response(null, { status: 204 }),
-      requestVerification: async () => {},
-      confirmVerification: async () => false,
-    };
-
-    // 1. Password login
-    const loginRes = await authRoute(
-      new Request(`${origin}/api/auth/sign-in/email`, {
-        method: 'POST',
-        headers: { origin, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          email: 'student@unsch.edu.pe',
-          password: 'synthetic-password-123',
-        }),
-      }),
-      identity,
-    );
-    expect(loginRes.status).toBe(200);
-    expect(database.auth_session).toHaveLength(1);
-    const passwordSession = database.auth_session[0]!;
-    expect(passwordSession.auth_method).toBe('password');
-    const sessionCookie = loginRes.headers
-      .getSetCookie()
-      .map((item) => item.split(';', 1)[0])
-      .join('; ');
-    const originalSessionExpiresAt = (passwordSession.expiresAt as Date).getTime();
-
-    const serverNow = Date.now();
-    const linking = {
-      origin,
-      async isLinkState(state: string): Promise<boolean | null> {
-        const digest = createHash('sha256').update(state).digest('hex');
-        const matches = linkIntents.filter((i) => i.state_digest === digest);
-        return matches.length === 0 ? false : matches.length === 1 ? true : null;
-      },
-      async reauthenticate(headers: Headers, password: string): Promise<string | null> {
-        const current = await auth.api.getSession({ headers });
-        if (!current || !current.user.emailVerified) return null;
-        const sess = database.auth_session.find((s) => s.id === current.session.id);
-        const grant = grants.find((g) => g.user_id === current.user.id && g.active);
-        if (!sess || sess.auth_method !== 'password' || !grant) return null;
-        const verifyRes = await auth.handler(
-          new Request(`${origin}/api/auth/verify-password`, {
-            method: 'POST',
-            headers: new Headers({
-              ...Object.fromEntries(headers),
-              'content-type': 'application/json',
-              origin,
-            }),
-            body: JSON.stringify({ password }),
-          }),
-        );
-        if (!verifyRes.ok) return null;
-        const verified = (await verifyRes.json()) as { status?: unknown };
-        if (verified.status !== true) return null;
-        const intentId = randomUUID();
-        linkIntents.push({
-          id: intentId,
-          session_id: current.session.id,
-          user_id: current.user.id,
-          purpose: 'google-link',
-          reauthenticated_at: serverNow,
-          expires_at: Math.min(serverNow + 300_000, (sess.expiresAt as Date).getTime()),
-          state_digest: null,
-          state_bound_at: null,
-          state_consumed_at: null,
-          linked_at: null,
-        });
-        return intentId;
-      },
-      async start(headers: Headers, intentId: string): Promise<Response | null> {
-        const current = await auth.api.getSession({ headers });
-        if (!current) return null;
-        const intent = linkIntents.find(
-          (i) =>
-            i.id === intentId &&
-            i.session_id === current.session.id &&
-            i.user_id === current.user.id &&
-            i.state_digest === null &&
-            i.expires_at > serverNow,
-        );
-        if (!intent) return null;
-        const started = await auth.handler(
-          new Request(`${origin}/api/auth/link-social`, {
-            method: 'POST',
-            headers: new Headers({
-              ...Object.fromEntries(headers),
-              'content-type': 'application/json',
-              origin,
-            }),
-            body: JSON.stringify({
-              provider: 'google',
-              callbackURL: origin,
-              disableRedirect: true,
-            }),
-          }),
-        );
-        if (!started.ok) return null;
-        const payload = (await started.json()) as { url: string };
-        const dest = new URL(payload.url);
-        const state = dest.searchParams.get('state')!;
-        intent.state_digest = createHash('sha256').update(state).digest('hex');
-        intent.state_bound_at = serverNow;
-        return new Response(JSON.stringify({ url: dest.href, redirect: false }), {
-          status: 200,
-          headers: new Headers({
-            ...Object.fromEntries(started.headers),
-            'content-type': 'application/json',
-            'cache-control': 'private, no-store',
-          }),
-        });
-      },
-      async callback(request: Request): Promise<Response> {
-        const state = new URL(request.url).searchParams.get('state')!;
-        const digest = createHash('sha256').update(state).digest('hex');
-        let consumedIntent: (typeof linkIntents)[number] | undefined;
-        let outcome = 'rejected' as 'linked' | 'rejected';
-        const cbOptions = oauthCallbackOptions({
-          base: baseOptions,
-          adapter: factory(baseOptions),
-          state,
-          origin,
-          clientId: 'synthetic-client',
-          clientSecret: 'synthetic-secret',
-          consumeExact: async (expected) => {
-            const rows = database.auth_verification.filter(
-              (r) => r.identifier === expected.identifier,
-            );
-            const row = rows[0];
-            if (rows.length !== 1 || !row || row.id !== expected.id) return 'rejected';
-            const intent = linkIntents.find(
-              (i) =>
-                i.state_digest === digest &&
-                i.state_consumed_at === null &&
-                i.linked_at === null &&
-                i.expires_at > serverNow &&
-                grants.some((g) => g.user_id === i.user_id && g.active),
-            );
-            if (!intent) return 'rejected';
-            database.auth_verification.splice(database.auth_verification.indexOf(row), 1);
-            intent.state_consumed_at = serverNow;
-            consumedIntent = intent;
-            return 'consumed';
-          },
-          authorizeIdentity: async () => null,
-          linkIdentity: async (profile) => {
-            if (!consumedIntent) return 'rejected';
-            const existing = database.auth_account.find(
-              (a) => a.providerId === 'google' && a.accountId === profile.sub,
-            );
-            if (existing) return 'rejected';
-            database.auth_account.push({
-              id: randomUUID(),
-              providerId: 'google',
-              accountId: profile.sub,
-              userId: consumedIntent.user_id,
-              createdAt: new Date(serverNow),
-              updatedAt: new Date(serverNow),
-            });
-            consumedIntent.linked_at = serverNow;
-            outcome = 'linked';
-            return 'linked';
-          },
-        });
-        await betterAuth(cbOptions).handler(request);
-        if (outcome === 'linked') {
-          return new Response(null, {
-            status: 302,
-            headers: { location: `${origin}/`, 'cache-control': 'private, no-store' },
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const req = new Request(input, init);
+        if (req.url === `${issuer}/.well-known/openid-configuration`) {
+          return Response.json({
+            issuer,
+            authorization_endpoint: `${issuer}/o/oauth2/v2/auth`,
+            token_endpoint: tokenEndpoint,
+            jwks_uri: jwksUri,
+            id_token_signing_alg_values_supported: ['RS256'],
           });
         }
-        return new Response(JSON.stringify({ error: 'Access denied' }), {
-          status: 403,
-          headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
-        });
-      },
-    };
+        if (req.url === jwksUri) return Response.json({ keys: [jwk] });
+        if (req.url !== tokenEndpoint) throw new Error(`Unexpected fetch: ${req.url}`);
+        exchanges++;
+        const body = new URLSearchParams(await req.text());
+        const verifier = body.get('code_verifier') ?? '';
+        if (createHash('sha256').update(verifier).digest('base64url') !== challenge) {
+          return Response.json({ error: 'invalid_grant' }, { status: 400 });
+        }
+        const idToken = await new SignJWT({
+          sub: 'google-sub-unsch-001',
+          email: 'student@unsch.edu.pe',
+          email_verified: true,
+          hd: 'unsch.edu.pe',
+          nonce,
+        })
+          .setProtectedHeader({ alg: 'RS256', kid: 'synthetic' })
+          .setIssuer(issuer)
+          .setAudience('synthetic-client')
+          .setIssuedAt()
+          .setExpirationTime('5m')
+          .sign(privateKey);
+        const parts = idToken.split('.');
+        const delivered = forgedToken ? `${parts[0]}.${parts[1]}.invalidsignature` : idToken;
+        return Response.json({ id_token: delivered, access_token: 'synthetic-access' });
+      });
 
-    const oauthLogin = {
-      origin,
-      start: (req: Request) => auth.handler(req),
-      callback: async (req: Request) => {
-        const state = new URL(req.url).searchParams.get('state')!;
-        const cbOptions = oauthCallbackOptions({
-          base: baseOptions,
-          adapter: factory(baseOptions),
-          state,
+      const database: {
+        auth_user: Array<Record<string, unknown>>;
+        auth_session: Array<Record<string, unknown>>;
+        auth_account: Array<Record<string, unknown>>;
+        auth_verification: OAuthStateSnapshot[];
+        auth_rate_limit: Array<Record<string, unknown>>;
+      } = {
+        auth_user: [],
+        auth_session: [],
+        auth_account: [],
+        auth_verification: [],
+        auth_rate_limit: [],
+      };
+      const grants: Array<{ user_id: string; role: string; active: boolean }> = [];
+      const linkIntents: Array<{
+        id: string;
+        session_id: string;
+        user_id: string;
+        purpose: 'google-link';
+        reauthenticated_at: number;
+        expires_at: number;
+        state_digest: string | null;
+        state_bound_at: number | null;
+        state_consumed_at: number | null;
+        linked_at: number | null;
+      }> = [];
+
+      const mockPool = {
+        query: async (sqlText: string, values: unknown[] = []) => {
+          if (sqlText.includes('FROM public.auth_role_grants')) {
+            const userId = String(values[0]);
+            const matched = grants.filter((g) => g.user_id === userId && g.active);
+            return { rows: matched, rowCount: matched.length };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+      } as unknown as Pool;
+
+      const factory = memoryAdapter(database);
+      const baseOptions: BetterAuthOptions = {
+        ...authOptions(mockPool, {
           origin,
-          clientId: 'synthetic-client',
-          clientSecret: 'synthetic-secret',
-          consumeExact: async (expected) => {
-            const rows = database.auth_verification.filter(
-              (r) => r.identifier === expected.identifier,
-            );
-            const row = rows[0];
-            if (rows.length !== 1 || !row || row.id !== expected.id) return 'rejected';
-            database.auth_verification.splice(database.auth_verification.indexOf(row), 1);
-            return 'consumed';
+          secret: 'synthetic-secret-for-tests-only-123456789',
+          linkingSchemaReady: true,
+          mail: { sendVerification: async () => {} },
+        }),
+        database: factory,
+        rateLimit: { enabled: false },
+        emailAndPassword: { enabled: true, minPasswordLength: 12, requireEmailVerification: false },
+      };
+      expect(baseOptions.socialProviders ?? {}).toEqual({});
+
+      const provider = googleOidcConfig({
+        clientId: 'synthetic-client',
+        clientSecret: 'synthetic-secret',
+        institutionalDomain: 'unsch.edu.pe',
+      });
+      const auth = betterAuth({ ...baseOptions, plugins: [genericOAuth({ config: [provider] })] });
+      const ctx = await auth.$context;
+
+      const createdUser = await ctx.internalAdapter.createUser(
+        { email: 'student@unsch.edu.pe', emailVerified: true, name: 'Estudiante UNSCH' },
+        undefined as never,
+      );
+      const targetUuid = createdUser.id;
+      grants.push({ user_id: targetUuid, role: 'student', active: true });
+
+      const passwordHash = await hashPassword('synthetic-password-123');
+      await ctx.internalAdapter.createAccount({
+        userId: targetUuid,
+        providerId: 'credential',
+        accountId: targetUuid,
+        password: passwordHash,
+      });
+
+      const identity: IdentitySessionPort = {
+        current: async (headers) => {
+          const s = await auth.api.getSession({ headers });
+          if (!s || !s.user.emailVerified) return null;
+          const g = grants.find((row) => row.user_id === s.user.id && row.active);
+          if (!g) return null;
+          return {
+            userId: s.user.id,
+            role: g.role as 'student',
+            email: s.user.email,
+            name: s.user.name,
+            expiresAt: s.session.expiresAt.toISOString(),
+          };
+        },
+        login: async (input, headers) =>
+          auth.handler(
+            new Request(`${origin}/api/auth/sign-in/email`, {
+              method: 'POST',
+              headers: new Headers({
+                ...Object.fromEntries(headers),
+                'content-type': 'application/json',
+                origin,
+              }),
+              body: JSON.stringify({ ...input, rememberMe: false }),
+            }),
+          ),
+        logout: async () => new Response(null, { status: 204 }),
+        requestVerification: async () => {},
+        confirmVerification: async () => false,
+      };
+
+      // 1. Password login
+      const loginRes = await authRoute(
+        new Request(`${origin}/api/auth/sign-in/email`, {
+          method: 'POST',
+          headers: { origin, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email: 'student@unsch.edu.pe',
+            password: 'synthetic-password-123',
+          }),
+        }),
+        identity,
+      );
+      expect(loginRes.status).toBe(200);
+      expect(database.auth_session).toHaveLength(1);
+      const passwordSession = database.auth_session[0]!;
+      expect(passwordSession.auth_method).toBe('password');
+      const sessionCookie = loginRes.headers
+        .getSetCookie()
+        .map((item) => item.split(';', 1)[0])
+        .join('; ');
+      const originalSessionExpiresAt = (passwordSession.expiresAt as Date).getTime();
+
+      const serverNow = Date.now();
+      const linking = {
+        origin,
+        async isLinkState(state: string): Promise<boolean | null> {
+          const digest = createHash('sha256').update(state).digest('hex');
+          const matches = linkIntents.filter((i) => i.state_digest === digest);
+          return matches.length === 0 ? false : matches.length === 1 ? true : null;
+        },
+        async reauthenticate(headers: Headers, password: string): Promise<string | null> {
+          const current = await auth.api.getSession({ headers });
+          if (!current || !current.user.emailVerified) return null;
+          const sess = database.auth_session.find((s) => s.id === current.session.id);
+          const grant = grants.find((g) => g.user_id === current.user.id && g.active);
+          if (!sess || sess.auth_method !== 'password' || !grant) return null;
+          const verifyRes = await auth.handler(
+            new Request(`${origin}/api/auth/verify-password`, {
+              method: 'POST',
+              headers: new Headers({
+                ...Object.fromEntries(headers),
+                'content-type': 'application/json',
+                origin,
+              }),
+              body: JSON.stringify({ password }),
+            }),
+          );
+          if (!verifyRes.ok) return null;
+          const verified = (await verifyRes.json()) as { status?: unknown };
+          if (verified.status !== true) return null;
+          const intentId = randomUUID();
+          linkIntents.push({
+            id: intentId,
+            session_id: current.session.id,
+            user_id: current.user.id,
+            purpose: 'google-link',
+            reauthenticated_at: serverNow,
+            expires_at: Math.min(serverNow + 300_000, (sess.expiresAt as Date).getTime()),
+            state_digest: null,
+            state_bound_at: null,
+            state_consumed_at: null,
+            linked_at: null,
+          });
+          return intentId;
+        },
+        async start(headers: Headers, intentId: string): Promise<Response | null> {
+          const current = await auth.api.getSession({ headers });
+          if (!current) return null;
+          const intent = linkIntents.find(
+            (i) =>
+              i.id === intentId &&
+              i.session_id === current.session.id &&
+              i.user_id === current.user.id &&
+              i.state_digest === null &&
+              i.expires_at > serverNow,
+          );
+          if (!intent) return null;
+          const started = await auth.handler(
+            new Request(`${origin}/api/auth/link-social`, {
+              method: 'POST',
+              headers: new Headers({
+                ...Object.fromEntries(headers),
+                'content-type': 'application/json',
+                origin,
+              }),
+              body: JSON.stringify({
+                provider: 'google',
+                callbackURL: origin,
+                disableRedirect: true,
+              }),
+            }),
+          );
+          if (!started.ok) return null;
+          const payload = (await started.json()) as { url: string };
+          const dest = new URL(payload.url);
+          const state = dest.searchParams.get('state')!;
+          intent.state_digest = createHash('sha256').update(state).digest('hex');
+          intent.state_bound_at = serverNow;
+          return new Response(JSON.stringify({ url: dest.href, redirect: false }), {
+            status: 200,
+            headers: new Headers({
+              ...Object.fromEntries(started.headers),
+              'content-type': 'application/json',
+              'cache-control': 'private, no-store',
+            }),
+          });
+        },
+        async callback(request: Request): Promise<Response> {
+          const state = new URL(request.url).searchParams.get('state')!;
+          const digest = createHash('sha256').update(state).digest('hex');
+          let consumedIntent: (typeof linkIntents)[number] | undefined;
+          let outcome = 'rejected' as 'linked' | 'rejected';
+          const cbOptions = oauthCallbackOptions({
+            base: baseOptions,
+            adapter: factory(baseOptions),
+            state,
+            origin,
+            clientId: 'synthetic-client',
+            clientSecret: 'synthetic-secret',
+            consumeExact: async (expected) => {
+              const rows = database.auth_verification.filter(
+                (r) => r.identifier === expected.identifier,
+              );
+              const row = rows[0];
+              if (rows.length !== 1 || !row || row.id !== expected.id) return 'rejected';
+              const intent = linkIntents.find(
+                (i) =>
+                  i.state_digest === digest &&
+                  i.state_consumed_at === null &&
+                  i.linked_at === null &&
+                  i.expires_at > serverNow &&
+                  grants.some((g) => g.user_id === i.user_id && g.active),
+              );
+              if (!intent) return 'rejected';
+              database.auth_verification.splice(database.auth_verification.indexOf(row), 1);
+              intent.state_consumed_at = serverNow;
+              consumedIntent = intent;
+              return 'consumed';
+            },
+            authorizeIdentity: async () => null,
+            linkIdentity: async (profile) => {
+              if (!consumedIntent) return 'rejected';
+              const existing = database.auth_account.find(
+                (a) => a.providerId === 'google' && a.accountId === profile.sub,
+              );
+              if (existing) return 'rejected';
+              database.auth_account.push({
+                id: randomUUID(),
+                providerId: 'google',
+                accountId: profile.sub,
+                userId: consumedIntent.user_id,
+                createdAt: new Date(serverNow),
+                updatedAt: new Date(serverNow),
+              });
+              consumedIntent.linked_at = serverNow;
+              outcome = 'linked';
+              return 'linked';
+            },
+          });
+          await betterAuth(cbOptions).handler(request);
+          if (outcome === 'linked') {
+            return new Response(null, {
+              status: 302,
+              headers: { location: `${origin}/`, 'cache-control': 'private, no-store' },
+            });
+          }
+          return new Response(JSON.stringify({ error: 'Access denied' }), {
+            status: 403,
+            headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
+          });
+        },
+      };
+
+      const oauthLogin = {
+        origin,
+        start: (req: Request) => auth.handler(req),
+        callback: async (req: Request) => {
+          const state = new URL(req.url).searchParams.get('state')!;
+          const cbOptions = oauthCallbackOptions({
+            base: baseOptions,
+            adapter: factory(baseOptions),
+            state,
+            origin,
+            clientId: 'synthetic-client',
+            clientSecret: 'synthetic-secret',
+            consumeExact: async (expected) => {
+              const rows = database.auth_verification.filter(
+                (r) => r.identifier === expected.identifier,
+              );
+              const row = rows[0];
+              if (rows.length !== 1 || !row || row.id !== expected.id) return 'rejected';
+              database.auth_verification.splice(database.auth_verification.indexOf(row), 1);
+              return 'consumed';
+            },
+            authorizeIdentity: async (subject) => {
+              const acc = database.auth_account.find(
+                (a) => a.providerId === 'google' && a.accountId === subject,
+              );
+              if (!acc) return null;
+              const g = grants.find((row) => row.user_id === acc.userId && row.active);
+              return g ? String(acc.userId) : null;
+            },
+          });
+          return betterAuth(cbOptions).handler(req);
+        },
+      };
+
+      // 2. Reauthenticate
+      const reauthRes = await authRoute(
+        new Request(`${origin}/api/auth/identities/reauthenticate`, {
+          method: 'POST',
+          headers: { origin, cookie: sessionCookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ password: 'synthetic-password-123' }),
+        }),
+        identity,
+        oauthLogin,
+        linking,
+      );
+      expect(reauthRes.status).toBe(200);
+      expect(reauthRes.headers.get('cache-control')).toBe('private, no-store');
+      const { intentId } = (await reauthRes.json()) as { intentId: string };
+      expect(database.auth_session).toHaveLength(1);
+
+      // 3. Start linking OAuth
+      const startRes = await authRoute(
+        new Request(`${origin}/api/auth/identities/google/start`, {
+          method: 'POST',
+          headers: { origin, cookie: sessionCookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ intentId }),
+        }),
+        identity,
+        oauthLogin,
+        linking,
+      );
+      expect(startRes.status).toBe(200);
+      const startBody = (await startRes.json()) as { url: string };
+      const authUrl = new URL(startBody.url);
+      const linkState = authUrl.searchParams.get('state')!;
+      nonce = authUrl.searchParams.get('nonce') ?? '';
+      challenge = authUrl.searchParams.get('code_challenge') ?? '';
+      const linkCookies = [
+        sessionCookie,
+        ...startRes.headers.getSetCookie().map((item) => item.split(';', 1)[0]),
+      ].join('; ');
+
+      // 4. Callback linking -> links to same UUID without creating user/session
+      const linkCbRes = await authRoute(
+        new Request(
+          `${origin}/api/auth/callback/google?code=synthetic-code&state=${encodeURIComponent(linkState)}`,
+          {
+            headers: { cookie: linkCookies },
           },
-          authorizeIdentity: async (subject) => {
-            const acc = database.auth_account.find(
-              (a) => a.providerId === 'google' && a.accountId === subject,
-            );
-            if (!acc) return null;
-            const g = grants.find((row) => row.user_id === acc.userId && row.active);
-            return g ? String(acc.userId) : null;
+        ),
+        identity,
+        oauthLogin,
+        linking,
+      );
+      expect(linkCbRes.status).toBe(302);
+      if (forgedToken) {
+        expect(
+          new URL(linkCbRes.headers.get('location')!, origin).searchParams.get('auth_error'),
+        ).toBeTruthy();
+        expect(database.auth_user).toHaveLength(1);
+        expect(database.auth_session).toHaveLength(1);
+        expect(database.auth_account.some((account) => account.providerId === 'google')).toBe(
+          false,
+        );
+        expect(linkIntents.every((intent) => intent.linked_at === null)).toBe(true);
+        return;
+      }
+      expect(linkCbRes.headers.get('location')).toBe(`${origin}/`);
+      expect(linkCbRes.headers.get('cache-control')).toBe('private, no-store');
+      expect(linkCbRes.headers.getSetCookie()).toHaveLength(0);
+      expect(exchanges).toBe(1);
+      expect(database.auth_user).toHaveLength(1);
+      expect(database.auth_session).toHaveLength(1);
+      expect((database.auth_session[0]!.expiresAt as Date).getTime()).toBe(
+        originalSessionExpiresAt,
+      );
+      expect(
+        database.auth_account.some(
+          (a) =>
+            a.providerId === 'google' &&
+            a.accountId === 'google-sub-unsch-001' &&
+            a.userId === targetUuid,
+        ),
+      ).toBe(true);
+
+      // 5. Subsequent Google login resolves to the exact same UUID
+      const socialStart = await authRoute(
+        new Request(`${origin}/api/auth/sign-in/social`, {
+          method: 'POST',
+          headers: { origin, 'content-type': 'application/json' },
+          body: JSON.stringify({ provider: 'google', callbackURL: origin, disableRedirect: true }),
+        }),
+        identity,
+        oauthLogin,
+        linking,
+      );
+      expect(socialStart.status).toBe(200);
+      const socialUrl = new URL(((await socialStart.json()) as { url: string }).url);
+      const loginState = socialUrl.searchParams.get('state')!;
+      nonce = socialUrl.searchParams.get('nonce') ?? '';
+      challenge = socialUrl.searchParams.get('code_challenge') ?? '';
+      const loginCookie = socialStart.headers
+        .getSetCookie()
+        .map((item) => item.split(';', 1)[0])
+        .join('; ');
+
+      const socialCb = await authRoute(
+        new Request(
+          `${origin}/api/auth/callback/google?code=login-code&state=${encodeURIComponent(loginState)}`,
+          {
+            headers: { cookie: loginCookie },
           },
-        });
-        return betterAuth(cbOptions).handler(req);
-      },
-    };
+        ),
+        identity,
+        oauthLogin,
+        linking,
+      );
+      expect(socialCb.status).toBe(302);
+      expect(database.auth_session).toHaveLength(2);
+      expect(database.auth_session[1]!.userId).toBe(targetUuid);
 
-    // 2. Reauthenticate
-    const reauthRes = await authRoute(
-      new Request(`${origin}/api/auth/identities/reauthenticate`, {
-        method: 'POST',
-        headers: { origin, cookie: sessionCookie, 'content-type': 'application/json' },
-        body: JSON.stringify({ password: 'synthetic-password-123' }),
-      }),
-      identity,
-      oauthLogin,
-      linking,
-    );
-    expect(reauthRes.status).toBe(200);
-    expect(reauthRes.headers.get('cache-control')).toBe('private, no-store');
-    const { intentId } = (await reauthRes.json()) as { intentId: string };
-    expect(database.auth_session).toHaveLength(1);
-
-    // 3. Start linking OAuth
-    const startRes = await authRoute(
-      new Request(`${origin}/api/auth/identities/google/start`, {
-        method: 'POST',
-        headers: { origin, cookie: sessionCookie, 'content-type': 'application/json' },
-        body: JSON.stringify({ intentId }),
-      }),
-      identity,
-      oauthLogin,
-      linking,
-    );
-    expect(startRes.status).toBe(200);
-    const startBody = (await startRes.json()) as { url: string };
-    const authUrl = new URL(startBody.url);
-    const linkState = authUrl.searchParams.get('state')!;
-    nonce = authUrl.searchParams.get('nonce') ?? '';
-    challenge = authUrl.searchParams.get('code_challenge') ?? '';
-    const linkCookies = [
-      sessionCookie,
-      ...startRes.headers.getSetCookie().map((item) => item.split(';', 1)[0]),
-    ].join('; ');
-
-    // 4. Callback linking -> links to same UUID without creating user/session
-    const linkCbRes = await authRoute(
-      new Request(
-        `${origin}/api/auth/callback/google?code=synthetic-code&state=${encodeURIComponent(linkState)}`,
-        {
-          headers: { cookie: linkCookies },
-        },
-      ),
-      identity,
-      oauthLogin,
-      linking,
-    );
-    expect(linkCbRes.status).toBe(302);
-    expect(linkCbRes.headers.get('location')).toBe(`${origin}/`);
-    expect(linkCbRes.headers.get('cache-control')).toBe('private, no-store');
-    expect(linkCbRes.headers.getSetCookie()).toHaveLength(0);
-    expect(exchanges).toBe(1);
-    expect(database.auth_user).toHaveLength(1);
-    expect(database.auth_session).toHaveLength(1);
-    expect((database.auth_session[0]!.expiresAt as Date).getTime()).toBe(originalSessionExpiresAt);
-    expect(
-      database.auth_account.some(
-        (a) =>
-          a.providerId === 'google' &&
-          a.accountId === 'google-sub-unsch-001' &&
-          a.userId === targetUuid,
-      ),
-    ).toBe(true);
-
-    // 5. Subsequent Google login resolves to the exact same UUID
-    const socialStart = await authRoute(
-      new Request(`${origin}/api/auth/sign-in/social`, {
-        method: 'POST',
-        headers: { origin, 'content-type': 'application/json' },
-        body: JSON.stringify({ provider: 'google', callbackURL: origin, disableRedirect: true }),
-      }),
-      identity,
-      oauthLogin,
-      linking,
-    );
-    expect(socialStart.status).toBe(200);
-    const socialUrl = new URL(((await socialStart.json()) as { url: string }).url);
-    const loginState = socialUrl.searchParams.get('state')!;
-    nonce = socialUrl.searchParams.get('nonce') ?? '';
-    challenge = socialUrl.searchParams.get('code_challenge') ?? '';
-    const loginCookie = socialStart.headers
-      .getSetCookie()
-      .map((item) => item.split(';', 1)[0])
-      .join('; ');
-
-    const socialCb = await authRoute(
-      new Request(
-        `${origin}/api/auth/callback/google?code=login-code&state=${encodeURIComponent(loginState)}`,
-        {
-          headers: { cookie: loginCookie },
-        },
-      ),
-      identity,
-      oauthLogin,
-      linking,
-    );
-    expect(socialCb.status).toBe(302);
-    expect(database.auth_session).toHaveLength(2);
-    expect(database.auth_session[1]!.userId).toBe(targetUuid);
-
-    const meRes = await authRoute(
-      new Request(`${origin}/api/auth/me`, {
-        headers: {
-          cookie: socialCb.headers
-            .getSetCookie()
-            .map((item) => item.split(';', 1)[0])
-            .join('; '),
-        },
-      }),
-      identity,
-      oauthLogin,
-      linking,
-    );
-    expect(meRes.status).toBe(200);
-    expect(((await meRes.json()) as { userId: string }).userId).toBe(targetUuid);
-  });
+      const meRes = await authRoute(
+        new Request(`${origin}/api/auth/me`, {
+          headers: {
+            cookie: socialCb.headers
+              .getSetCookie()
+              .map((item) => item.split(';', 1)[0])
+              .join('; '),
+          },
+        }),
+        identity,
+        oauthLogin,
+        linking,
+      );
+      expect(meRes.status).toBe(200);
+      expect(((await meRes.json()) as { userId: string }).userId).toBe(targetUuid);
+    },
+  );
 
   it('denies callback when isLinkState returns null (classification/storage error) without calling ordinary login', async () => {
     let loginCallbackCalls = 0;

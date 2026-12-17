@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { AddMemberRequest } from '@is488/shared';
-import { AddMemberRequestSchema } from '@is488/shared';
+import { AddMemberEmailRequestSchema } from '@is488/shared';
 import { UserPlus } from 'lucide-react';
 import { Button, Dialog, ErrorBanner, FormField, Input, Select } from './ui/index.js';
 
@@ -17,22 +17,22 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
   onClose,
   onSubmit,
 }) => {
-  const [userId, setUserId] = useState('');
+  const [email, setEmail] = useState('');
   const [role] = useState<'collaborator'>('collaborator');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!isOpen || !isCreator) return null;
 
-  const trimmedUserId = userId.trim();
-  const validationResult = AddMemberRequestSchema.safeParse({
-    userId: trimmedUserId,
+  const trimmedEmail = email.trim();
+  const validationResult = AddMemberEmailRequestSchema.safeParse({
+    email: trimmedEmail,
     role,
   });
 
   const isFormValid = validationResult.success;
   const validationError =
-    !isFormValid && trimmedUserId.length > 0
+    !isFormValid && trimmedEmail.length > 0
       ? validationResult.error.issues.map((i) => i.message).join('. ')
       : undefined;
 
@@ -42,8 +42,8 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
 
     setErrorMessage(null);
 
-    const validation = AddMemberRequestSchema.safeParse({
-      userId: trimmedUserId,
+    const validation = AddMemberEmailRequestSchema.safeParse({
+      email: trimmedEmail,
       role,
     });
 
@@ -56,7 +56,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
     setSubmitting(true);
     try {
       await onSubmit(validation.data);
-      setUserId('');
+      setEmail('');
       onClose();
     } catch (err) {
       setErrorMessage(
@@ -82,23 +82,22 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <FormField
-            id="member-user-id"
-            label="Identificador del Usuario (UUID) *"
+            id="member-email"
+            label="Correo institucional *"
             error={validationError}
-            hint="Debe ser un identificador de usuario en formato UUID v4 válido."
+            hint="Ingresa el correo exacto de la cuenta institucional autorizada."
           >
             <Input
-              type="text"
+              type="email"
               required
               disabled={submitting}
               hasError={Boolean(validationError)}
-              value={userId}
+              value={email}
               onChange={(e) => {
-                setUserId(e.target.value);
+                setEmail(e.target.value);
                 setErrorMessage(null);
               }}
-              placeholder="Ej. 550e8400-e29b-41d4-a716-446655440000"
-              className="font-mono"
+              placeholder="nombre@unsch.edu.pe"
             />
           </FormField>
 
