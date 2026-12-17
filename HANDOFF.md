@@ -6,7 +6,7 @@ Rama: `feature/epic-010-final-integration`
 HEAD local al comenzar: `3a7308cf2554496450087a38707e5e5e454eff0e`  
 Remoto conocido: `8d7212f`; `origin/main`: `04532a2`. El merge de `origin/main` ya estaba integrado.
 
-El cierre técnico está verificado localmente, pero no publicado. No hay PR abierto de esta rama a `main`; PR #19 fue dirigido a `epic/EPIC-001-documentation-baseline` y está cerrado/mergeado. `gh auth status` indicó que no hay sesión de GitHub. Por ello no se pudo completar commit, push ni creación del PR final. No se hizo merge a `main`.
+El cierre técnico está verificado localmente y la rama ya está publicada en `origin` hasta `cda2683`. No hay PR abierto de esta rama a `main`; PR #19 fue dirigido a `epic/EPIC-001-documentation-baseline` y está cerrado/mergeado. `gh auth status` y `gh pr create` indicaron que no hay sesión de GitHub; la creación del PR queda bloqueada. No se hizo merge a `main`.
 
 ## Validaciones
 
@@ -23,6 +23,7 @@ El cierre técnico está verificado localmente, pero no publicado. No hay PR abi
 - Worker activo: `0ee24eb2-140a-496b-8756-05f68dc40590`, versión 12, 100% del tráfico. Su commit reportado es `43a11be`; el diff de `apps/api` y `apps/web` entre ese commit y HEAD no mostró diferencias. No se redesplegó.
 - Health se observó con `no-store`; OpenAPI con `public, max-age=300, stale-while-revalidate=60`. La política privada (`no-store`, `Vary: Cookie`) se conserva y está cubierta por pruebas/E2E.
 - No se verificó un dominio personalizado ni DNS propio. No se tocó producción.
+- El push actual disparó `.github/workflows/cd.yml` run 23 para `cda2683`; GitHub lo reporta como `failure` con cero jobs y sin logs de pasos disponibles. No hay un fallo de job que pueda diagnosticarse/corregirse con la evidencia existente. No existe aún PR, por lo que no se han ejecutado checks de PR sobre la comparación final.
 - D01–D09 se preservan; OAuth fue probado con fixtures/sesiones sintéticas, no con una cuenta real institucional. Migración `0013` figura aplicada en QA; `0014` no fue aplicada y requiere autorización.
 - No se repitieron pruebas k6. La evidencia remota cubre solo `/api/health` y `/api/openapi.json`, 2–75 VUs, p95 122–136 ms y 9.55–359.18 req/s. El resumen agregado informa 0% errores y umbrales aprobados; los JSON individuales reportan `http_req_failed.fails` igual a requests totales y `rate<0.01=false` con `value=0`. Se documentó la inconsistencia sin editar los datos de métricas ni declarar validado el umbral de errores.
 
