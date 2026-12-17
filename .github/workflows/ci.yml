@@ -59,6 +59,11 @@ jobs:
       - name: Run Automated Tests
         run: npm test
 
+      - name: Run OAuth Node Tests
+        env:
+          IS488_BETTER_AUTH_PACKAGE: apps/api/node_modules/better-auth
+        run: node --test apps/api/src/infrastructure/auth/atomic-oauth-state.node-test.ts apps/api/src/infrastructure/auth/google-oidc.node-test.ts apps/api/src/infrastructure/auth/oauth-state-http.node-test.ts
+
       - name: Verify Production Build
         run: npm run build
 

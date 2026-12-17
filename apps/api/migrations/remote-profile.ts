@@ -4,9 +4,7 @@ import type { ClientConfig } from 'pg';
 export interface RemoteProfile {
   kind: 'remote';
   neonProxy?: {
-    host:
-      | 'ep-icy-meadow-b4zhj5uj.c-6.us-east-2.aws.neon.tech'
-      | 'ep-billowing-silence-b4pbe6g5.c-6.us-east-2.aws.neon.tech';
+    host: string;
   };
   approvalId: string;
   projectId: string;
@@ -45,12 +43,9 @@ export function prepareConnection(
   if (
     p.kind !== 'remote' ||
     (p.neonProxy !== undefined &&
-      (![
-        'ep-icy-meadow-b4zhj5uj.c-6.us-east-2.aws.neon.tech',
-        'ep-billowing-silence-b4pbe6g5.c-6.us-east-2.aws.neon.tech',
-      ].includes(p.neonProxy.host) ||
-        p.neonProxy.host !== p.host ||
-        p.database !== 'is488_epic002_validation')) ||
+      (p.neonProxy.host !== p.host ||
+        !/^ep-[a-z0-9.-]+\.neon\.tech$/.test(p.neonProxy.host) ||
+        p.neonProxy.host.includes('-pooler'))) ||
     ![p.approvalId, p.projectId, p.branchId].every(
       (v) => typeof v === 'string' && v.length >= 3 && v.length <= 128,
     ) ||
@@ -109,12 +104,7 @@ export function verifyIdentity(
   if (p) {
     const proxyVerified =
       p.neonProxy !== undefined &&
-      [
-        'ep-icy-meadow-b4zhj5uj.c-6.us-east-2.aws.neon.tech',
-        'ep-billowing-silence-b4pbe6g5.c-6.us-east-2.aws.neon.tech',
-      ].includes(p.neonProxy.host) &&
       p.host === p.neonProxy.host &&
-      p.database === 'is488_epic002_validation' &&
       external?.host === p.host &&
       external.authorized === true &&
       ['TLSv1.2', 'TLSv1.3'].includes(external.protocol) &&

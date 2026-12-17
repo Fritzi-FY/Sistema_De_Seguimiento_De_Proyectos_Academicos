@@ -43,5 +43,25 @@
     "version": 9,
     "name": "0009_ai_analysis_quota.sql",
     "sha256": "1a3c099041e5b3e11c339471bcc9c1768c2526a460fb11668ee6eb530ba11910"
+  },
+  {
+    "version": 10,
+    "name": "0010_oauth_state_identifier.sql",
+    "sha256": "a314ed78b94e77039913d5d67c09b837d6ad632e0b1a9020ed40447e30acdd76"
+  },
+  {
+    "version": 11,
+    "name": "0011_federated_identity_uniqueness.sql",
+    "sha256": "5aec033d1cddd3862aa2f894f98b21f662911fd3dfd0e83b7556b52739a3a2fb"
+  },
+  {
+    "version": 12,
+    "name": "0012_link_intents.sql",
+    "sha256": "31d116a9e434225e9c88cba875bc12b578aa722e7be336775ebfeb8f89ddc058"
+  },
+  {
+    "version": 13,
+    "name": "0013_google_activation_authorizations.sql",
+    "sha256": "7dda127f8883feeabeadc2d54b559c195d407a8e48698bc429eafb1368739592"
   }
 ]
