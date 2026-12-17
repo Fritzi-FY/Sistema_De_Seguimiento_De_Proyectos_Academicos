@@ -114,6 +114,7 @@ describe('SQL session failure boundaries (simulated)', () => {
         projectRepository: {
           save: vi.fn(),
           findById: vi.fn(),
+          findByIds: vi.fn(),
           findAll: vi.fn(),
           findByUser: vi.fn(),
         },

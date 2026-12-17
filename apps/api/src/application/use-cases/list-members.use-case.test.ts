@@ -57,6 +57,10 @@ class FakeProjectRepo implements ProjectRepositoryPort {
   async findById(id: string): Promise<Project | null> {
     return this.projects.find((p) => p.id === id) ?? null;
   }
+  async findByIds(ids: readonly string[]): Promise<Project[]> {
+    const idSet = new Set(ids);
+    return this.projects.filter((p) => idSet.has(p.id));
+  }
   async findAll(): Promise<Project[]> {
     return [...this.projects];
   }

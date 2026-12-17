@@ -96,6 +96,17 @@ export class PostgresqlProjectRepository implements ProjectRepositoryPort {
     );
     return result.rows[0] ? project(result.rows[0]) : null;
   }
+  async findByIds(ids: readonly string[]): Promise<Project[]> {
+    const validIds = [...new Set(ids.filter(isUuid))];
+    if (validIds.length === 0) return [];
+    const result = await this.session().query<ProjectRow>(
+      'SELECT ' +
+        projectColumns +
+        ' FROM public.projects WHERE id = ANY($1::uuid[]) ORDER BY created_at,id',
+      [validIds],
+    );
+    return result.rows.map(project);
+  }
   async findAll(): Promise<Project[]> {
     return (
       await this.session().query<ProjectRow>(

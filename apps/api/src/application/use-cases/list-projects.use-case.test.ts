@@ -12,6 +12,8 @@ import { ListProjectsUseCase, GetProjectByIdUseCase } from './list-projects.use-
 const NOW = '2026-10-11T12:00:00.000Z';
 
 class FakeProjectRepository implements ProjectRepositoryPort {
+  public findByIdCalls = 0;
+  public findByIdsCalls = 0;
   constructor(public projects: Project[] = []) {}
 
   async save(project: Project): Promise<void> {
@@ -19,8 +21,15 @@ class FakeProjectRepository implements ProjectRepositoryPort {
   }
 
   async findById(id: string): Promise<Project | null> {
+    this.findByIdCalls++;
     const found = this.projects.find((p) => p.id === id);
     return found ? { ...found } : null;
+  }
+
+  async findByIds(ids: readonly string[]): Promise<Project[]> {
+    this.findByIdsCalls++;
+    const idSet = new Set(ids);
+    return this.projects.filter((p) => idSet.has(p.id)).map((p) => ({ ...p }));
   }
 
   async findAll(): Promise<Project[]> {
@@ -220,6 +229,15 @@ describe('ListProjectsUseCase & GetProjectByIdUseCase (Aislamiento y Autorizaci�
         user: { userId: 'admin-01', role: 'admin' },
       });
       expect(adminResults).toHaveLength(3);
+    });
+
+    it('usa consulta batch findByIds en lugar de N+1 llamadas findById al listar proyectos', async () => {
+      const results = await listUseCase.execute({
+        user: { userId: 'student-A', role: 'student' },
+      });
+      expect(results).toHaveLength(2);
+      expect(repo.findByIdsCalls).toBe(1);
+      expect(repo.findByIdCalls).toBe(0);
     });
 
     it('debe fallar si userId está vacío', async () => {

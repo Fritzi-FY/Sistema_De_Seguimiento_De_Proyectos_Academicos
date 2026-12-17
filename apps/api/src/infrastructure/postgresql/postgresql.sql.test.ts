@@ -213,6 +213,10 @@ describe.skipIf(!enabled)('PostgreSQL real exclusivo (projects)', () => {
         });
         expect(ticks).toBe(1);
         expect(await r.project.findById(p.id)).toEqual(p);
+        expect(await r.project.findByIds([p.id, crypto.randomUUID(), p.id])).toEqual([
+          await r.project.findById(p.id),
+        ]);
+        expect(await r.project.findByIds([])).toEqual([]);
         expect((await r.project.findAll()).some((v) => v.id === p.id)).toBe(true);
         const initialOwner = (await r.members.findByProject(p.id))[0]!;
         await expect(r.creation.createProjectWithOwner(p, initialOwner)).rejects.toBeInstanceOf(
