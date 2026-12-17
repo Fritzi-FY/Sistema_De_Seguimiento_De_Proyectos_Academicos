@@ -4,6 +4,7 @@ import type {
   MemberListResponse,
 } from '@is488/shared';
 import { MemberListResponseSchema } from '@is488/shared';
+import type { ProjectParticipantDirectory } from '../ports/project-participant-directory.port.js';
 
 export interface ListMembersQuery {
   projectId: string;
@@ -27,6 +28,7 @@ export class ListMembersUseCase {
   constructor(
     private readonly projectRepository: ProjectRepositoryPort,
     private readonly membershipRepository: MembershipRepositoryPort,
+    private readonly directory?: ProjectParticipantDirectory,
   ) {}
 
   async execute(query: ListMembersQuery): Promise<MemberListResponse> {
@@ -54,6 +56,9 @@ export class ListMembersUseCase {
 
     // 3. Obtener y retornar los miembros activos del proyecto
     const members = await this.membershipRepository.findByProject(query.projectId);
-    return MemberListResponseSchema.parse(members);
+    const names = await this.directory?.findNamesByIds(members.map((member) => member.userId));
+    return MemberListResponseSchema.parse(
+      members.map((member) => ({ ...member, name: names?.get(member.userId) || undefined })),
+    );
   }
 }

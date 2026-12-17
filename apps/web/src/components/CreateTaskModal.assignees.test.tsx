@@ -17,6 +17,7 @@ const column: BoardColumnResponse = {
 const member = (userId: string): MembershipResponse => ({
   id,
   userId,
+  name: userId === candidate ? 'Candidata' : 'Cuenta de prueba',
   projectId: id,
   role: 'collaborator',
   status: 'active',
@@ -62,17 +63,17 @@ describe('Creation responsible users', () => {
         onClose={close}
       />,
     );
-    fireEvent.click(await screen.findByRole('checkbox', { name: candidate }));
-    expect(screen.getByRole('checkbox', { name: /dev-student-01/ })).toBeDisabled();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Candidata' }));
+    expect(screen.getByRole('checkbox', { name: /Cuenta de prueba/ })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Creada' } });
     const form = screen.getByRole('button', { name: 'Crear tarea' }).closest('form')!;
     fireEvent.submit(form);
     fireEvent.submit(form);
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ assigneeIds: [candidate] }));
-    expect(screen.getByRole('checkbox', { name: candidate })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Candidata' })).toBeDisabled();
     await act(async () => pending.reject(new Error('Fallo')));
-    expect(screen.getByRole('checkbox', { name: candidate })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Candidata' })).toBeChecked();
     expect(screen.getByLabelText('Título *')).toHaveValue('Creada');
     expect(close).not.toHaveBeenCalled();
   });
@@ -94,7 +95,7 @@ describe('Creation responsible users', () => {
           onClose={close}
         />,
       );
-      fireEvent.click(await screen.findByRole('checkbox', { name: candidate }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Candidata' }));
       fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Creada' } });
       fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }));
       rerender(

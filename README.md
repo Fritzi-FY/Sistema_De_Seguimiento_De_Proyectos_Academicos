@@ -103,3 +103,7 @@ No se necesita reescribir toda la documentación ante cada cambio. Si cambia el 
 ## Desarrollo integrado con PostgreSQL local
 
 El entorno reutilizable y aislado se inicia con `npm.cmd run dev:local`. Consulta [inicio, parada, datos sintéticos y límites de persistencia](docs/development-local.md). En modo postgres, tablero, tareas e historial persisten en SQL; Maps permanece como alternativa para pruebas.
+
+## Entrega académica y QA
+
+La [matriz de evidencias](docs/13-rubric-evidence-matrix.md) relaciona el estado y las pruebas con los criterios de evaluación. La [propuesta de entrega QA](docs/14-propuesta-github-qa.md) describe las protecciones, credenciales y comprobaciones de despliegue; [HANDOFF.md](HANDOFF.md) registra resultados, pruebas pendientes y el estado efectivo de la entrega. La implementación local y sus pruebas no acreditan por sí solas un despliegue ni una aceptación remota.

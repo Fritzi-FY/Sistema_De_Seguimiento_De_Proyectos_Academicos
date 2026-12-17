@@ -119,8 +119,8 @@ export const ProjectMembersList: React.FC<ProjectMembersListProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="break-all font-mono text-xs font-semibold text-foreground">
-                        {member.userId}
+                      <span className="break-words text-sm font-semibold text-foreground">
+                        {member.name || 'Integrante'}
                       </span>
                       <Badge variant={isOwner ? 'warning' : 'info'}>
                         {isOwner ? 'Propietario' : 'Colaborador'}
@@ -141,7 +141,7 @@ export const ProjectMembersList: React.FC<ProjectMembersListProps> = ({
                     disabled={Boolean(removingUserId)}
                     onClick={() => void onRemoveMember(member.userId, member.id)}
                     data-testid={`remove-member-btn-${member.userId}`}
-                    aria-label={`Retirar al integrante ${member.userId}`}
+                    aria-label={`Retirar a ${member.name || 'integrante'}`}
                     className="self-start border-status-danger/30 text-status-danger hover:bg-status-danger-bg sm:self-auto"
                   >
                     {!isRemoving && <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />}

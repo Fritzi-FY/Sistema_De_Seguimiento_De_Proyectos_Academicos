@@ -100,6 +100,19 @@ describe('ProjectDetail view integration', () => {
       <ProjectDetail
         {...props}
         boardFetcher={boardFetcher}
+        membersFetcher={async () =>
+          board.columns.map((column, index) => ({
+            id: column.id,
+            userId: column.id,
+            projectId: 'A',
+            name: `Persona ${index}`,
+            role: 'collaborator' as const,
+            status: 'active' as const,
+            joinedAt: '',
+            updatedAt: '',
+            removedAt: null,
+          }))
+        }
         tasksFetcher={tasksFetcher}
         taskPageFetcher={pageFetcher}
       />,
@@ -109,12 +122,12 @@ describe('ProjectDetail view integration', () => {
     await waitFor(() => expect(tasksFetcher).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
     await screen.findByRole('table');
-    fireEvent.change(screen.getByLabelText('Responsable (UUID)'), {
+    fireEvent.change(screen.getByLabelText('Responsable'), {
       target: { value: board.columns[0]!.id },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
     await waitFor(() => expect(pageFetcher).toHaveBeenCalledTimes(2));
-    fireEvent.change(screen.getByLabelText('Responsable (UUID)'), {
+    fireEvent.change(screen.getByLabelText('Responsable'), {
       target: { value: board.columns[1]!.id },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar vista de lista' }));
@@ -124,7 +137,7 @@ describe('ProjectDetail view integration', () => {
       page: 1,
       limit: 20,
     });
-    expect(screen.getByLabelText('Responsable (UUID)')).toHaveValue(board.columns[1]!.id);
+    expect(screen.getByLabelText('Responsable')).toHaveValue(board.columns[1]!.id);
     expect(screen.getByText('Consulta tareas y aplica filtros.')).toBeInTheDocument();
   });
   it('consulta página 1 en cada entrada y reinicia a Tablero al cambiar proyecto', async () => {

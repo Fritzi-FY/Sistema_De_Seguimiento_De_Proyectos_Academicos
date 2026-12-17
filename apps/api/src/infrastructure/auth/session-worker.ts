@@ -27,6 +27,8 @@ export interface SessionEnvironment {
   AUTH_ORIGIN?: string;
   AUTH_SECRET?: string;
   AUTH_MAIL_MODE?: string;
+  OPENROUTER_API_KEY?: string;
+  OPENROUTER_MODEL?: string;
   DATABASE_URL?: string;
   HYPERDRIVE?: { connectionString: string };
   ASSETS?: { fetch(request: Request): Promise<Response> };
@@ -384,10 +386,12 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
     ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   )
     return withCorrelation(
-      await createApp({ nodeEnv: 'development', persistenceFromEnvironment: true }).fetch(
-        request,
-        env,
-      ),
+      await createApp({
+        nodeEnv: 'development',
+        persistenceFromEnvironment: true,
+        openRouterApiKey: env.OPENROUTER_API_KEY,
+        openRouterModel: env.OPENROUTER_MODEL,
+      }).fetch(request, env),
     );
   if (env.AUTH_MODE && env.AUTH_MODE !== 'session')
     return withCorrelation(json({ error: 'Authentication configuration required' }, 503));
@@ -542,7 +546,10 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
     return withCorrelation(
       await createApp({
         nodeEnv: env.NODE_ENV,
+        openRouterApiKey: env.OPENROUTER_API_KEY,
+        openRouterModel: env.OPENROUTER_MODEL,
         persistence: { mode: 'postgres', connection },
+        enableParticipantDirectory: true,
         authentication: async (c, next) => {
           c.set('user', user);
           c.header('cache-control', 'private, no-store');

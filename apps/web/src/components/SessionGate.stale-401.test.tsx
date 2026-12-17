@@ -158,7 +158,8 @@ it('handles a current 401 received while revalidating the same session', async (
     expect(fetcher).toHaveBeenCalledTimes(2);
     fireEvent(window, new Event('focus'));
     await waitFor(() => expect(identity.currentUser).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole('status')).toHaveTextContent('Comprobando sesión');
+    expect(screen.getByRole('heading', { name: 'Bienvenido/a, Estudiante A' })).toBeVisible();
+    expect(screen.queryByText(/Comprobando sesión/)).not.toBeInTheDocument();
     await act(async () => {
       protectedResponse.resolve(new Response(null, { status: 401 }));
       await protectedRequest;

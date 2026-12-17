@@ -266,7 +266,8 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
                   Creado por
                 </span>
                 <span className="inline-block max-w-[180px] truncate font-mono font-semibold text-foreground">
-                  {project.creatorId}
+                  {members.find((member) => member.userId === project.creatorId)?.name ||
+                    'Propietario'}
                 </span>
               </div>
             </div>
@@ -356,6 +357,7 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
           />
         ) : (
           <TaskListView
+            members={members}
             refreshKey={refreshKey}
             projectId={project.id}
             tasksFetcher={taskPageFetcher}

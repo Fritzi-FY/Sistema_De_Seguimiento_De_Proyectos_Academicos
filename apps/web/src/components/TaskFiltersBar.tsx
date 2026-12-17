@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ListTasksQuerySchema } from '@is488/shared';
-import type { BoardColumnResponse, ListTasksQuery } from '@is488/shared';
+import type { BoardColumnResponse, ListTasksQuery, MembershipResponse } from '@is488/shared';
 import { Button, Card, Input, Select } from './ui/index.js';
 
 export type TaskFilters = Pick<
@@ -12,6 +12,7 @@ interface Props {
   columns: BoardColumnResponse[];
   columnsLoading: boolean;
   columnsError: string | null;
+  members: MembershipResponse[];
   onRetryColumns: () => void;
   onApply: (filters: TaskFilters) => void;
 }
@@ -20,6 +21,7 @@ export function TaskFiltersBar({
   columns,
   columnsLoading,
   columnsError,
+  members,
   onRetryColumns,
   onApply,
 }: Props) {
@@ -102,14 +104,29 @@ export function TaskFiltersBar({
             </Select>
           </label>
           <label className="space-y-1.5 text-sm font-medium text-foreground">
-            <span>Responsable (UUID)</span>
-            <Input
+            <span>Responsable</span>
+            <Select
               value={draft.assigneeId}
-              hasError={Boolean(error)}
-              aria-describedby={error ? 'task-filter-error' : 'task-assignee-help'}
+              aria-describedby="task-assignee-help"
               onChange={(event) => setDraft({ ...draft, assigneeId: event.target.value })}
-              className="font-mono"
-            />
+            >
+              <option value="">Todos los responsables</option>
+              {members
+                .filter(
+                  (member) =>
+                    member.status === 'active' &&
+                    ListTasksQuerySchema.safeParse({
+                      page: 1,
+                      limit: 20,
+                      assigneeId: member.userId,
+                    }).success,
+                )
+                .map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.name || 'Integrante'}
+                  </option>
+                ))}
+            </Select>
           </label>
           <label className="space-y-1.5 text-sm font-medium text-foreground">
             <span>Etiqueta exacta</span>
@@ -127,10 +144,7 @@ export function TaskFiltersBar({
           <p id="task-label-help">
             Etiqueta exacta, distingue mayúsculas, hasta 30 caracteres. Los filtros se combinan.
           </p>
-          <p id="task-assignee-help">
-            Usa el identificador UUID del responsable que aparece entre los integrantes del
-            proyecto.
-          </p>
+          <p id="task-assignee-help">Selecciona un integrante activo del proyecto.</p>
         </div>
 
         {columnsLoading && (

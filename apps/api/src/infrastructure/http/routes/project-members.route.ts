@@ -11,10 +11,12 @@ import { AddMemberUseCase } from '../../../application/use-cases/add-member.use-
 import { RemoveMemberUseCase } from '../../../application/use-cases/remove-member.use-case.js';
 import { ListMembersUseCase } from '../../../application/use-cases/list-members.use-case.js';
 import { createDevAuthMiddleware } from '../middleware/dev-auth.middleware.js';
+import type { ProjectParticipantDirectory } from '../../../application/ports/project-participant-directory.port.js';
 
 export interface ProjectMembersRouterOptions {
   nodeEnv?: string;
   authentication?: AuthMiddleware;
+  directory?: ProjectParticipantDirectory;
 }
 
 /**
@@ -38,7 +40,11 @@ export function createProjectMembersRouter(
     membershipRepository,
     clock,
   );
-  const listMembersUseCase = new ListMembersUseCase(projectRepository, membershipRepository);
+  const listMembersUseCase = new ListMembersUseCase(
+    projectRepository,
+    membershipRepository,
+    options.directory,
+  );
 
   // Aplicar middleware de autenticación de desarrollo a todas las rutas
   router.use('*', options.authentication ?? createDevAuthMiddleware({ nodeEnv: options.nodeEnv }));
@@ -75,12 +81,30 @@ export function createProjectMembersRouter(
     }
 
     try {
+      let targetUserId: string;
+      let targetName: string | undefined;
+      if (parseResult.data.email !== undefined) {
+        const project = await projectRepository.findById(projectId);
+        if (!project) return c.json({ error: 'Not Found', message: 'Recurso no encontrado' }, 404);
+        if (project.creatorId !== user.userId)
+          return c.json(
+            { error: 'Forbidden', message: 'No tienes permiso para agregar integrantes' },
+            403,
+          );
+        const target = await options.directory?.findEligibleByEmail(parseResult.data.email);
+        if (!target)
+          return c.json({ error: 'Not Found', message: 'No se pudo agregar al integrante' }, 404);
+        targetUserId = target.userId;
+        targetName = target.name || undefined;
+      } else {
+        targetUserId = parseResult.data.userId!;
+      }
       const membership = await addMemberUseCase.execute({
         projectId,
         requesterId: user.userId,
-        userId: parseResult.data.userId,
+        userId: targetUserId,
       });
-      return c.json(membership, 201);
+      return c.json({ ...membership, ...(targetName ? { name: targetName } : {}) }, 201);
     } catch (err) {
       return handleUseCaseError(err, c);
     }
@@ -168,7 +192,10 @@ function handleUseCaseError(err: unknown, c: Context): Response {
     return c.json({ error: 'Not Found', message: 'Recurso no encontrado' }, 404) as Response;
   }
   if (statusCode === 409) {
-    return c.json({ error: 'Conflict', message }, 409) as Response;
+    return c.json(
+      { error: 'Conflict', message: 'El integrante ya pertenece al proyecto' },
+      409,
+    ) as Response;
   }
   if (statusCode === 422) {
     return c.json({ error: 'Unprocessable Entity', message }, 422) as Response;

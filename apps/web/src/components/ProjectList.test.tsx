@@ -89,7 +89,7 @@ describe('ProjectList Component', () => {
     expect(screen.getByText('Proyecto de Tesis IS488')).toBeInTheDocument();
     expect(screen.getByText('IS-488')).toBeInTheDocument();
     expect(screen.getByText('Activo')).toBeInTheDocument();
-    expect(screen.getByText('dev-student-01')).toBeInTheDocument();
+    expect(screen.queryByText('dev-student-01')).not.toBeInTheDocument();
     expect(screen.getByText('Investigación sobre arquitecturas de software')).toBeInTheDocument();
     expect(screen.getByText('15/10/2026')).toBeInTheDocument();
     expect(screen.getByText('15/12/2026')).toBeInTheDocument();

@@ -174,9 +174,10 @@ describe('OpenAPI 3.1 Contract Specification', () => {
 
     it('AddMemberRequest solo acepta role collaborator en el enum', () => {
       const schema = openApiSpec.components.schemas.AddMemberRequest;
-      const roleEnum = (schema.properties.role as unknown as { enum: string[] }).enum;
-      expect(roleEnum).toEqual(['collaborator']);
-      expect(roleEnum).not.toContain('owner');
+      for (const variant of schema.oneOf) {
+        expect(variant.properties.role.enum).toEqual(['collaborator']);
+        expect(variant.properties.role.enum).not.toContain('owner');
+      }
     });
 
     it('los paths de membresía usan $ref a componentes (no schemas inline)', () => {

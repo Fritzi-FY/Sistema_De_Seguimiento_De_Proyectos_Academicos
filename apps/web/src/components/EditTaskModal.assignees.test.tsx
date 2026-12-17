@@ -23,6 +23,12 @@ const task: TaskResponse = {
 const member = (userId: string, changes: Partial<MembershipResponse> = {}): MembershipResponse => ({
   id: userId,
   userId,
+  name:
+    userId === candidateId
+      ? 'Candidata'
+      : userId === currentId
+        ? 'Actual'
+        : `Persona ${userId.slice(0, 1)}`,
   projectId: id,
   role: 'collaborator',
   status: 'active',
@@ -58,12 +64,12 @@ describe('Task detail responsible users', () => {
       />,
     );
     expect(
-      within(screen.getByRole('region', { name: 'Responsables actuales' })).getByText(currentId),
+      within(screen.getByRole('region', { name: 'Responsables actuales' })).getByText('Integrante'),
     ).toBeInTheDocument();
-    const candidate = await screen.findByRole('checkbox', { name: candidateId });
+    const candidate = await screen.findByRole('checkbox', { name: 'Candidata' });
     fireEvent.click(candidate);
-    fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(currentId) }));
-    expect(screen.getByRole('checkbox', { name: new RegExp(currentId) })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Integrante \(asignación actual/ }));
+    expect(screen.getByRole('checkbox', { name: /Integrante \(asignación actual/ })).toBeDisabled();
     fireEvent.submit(save().closest('form')!);
     fireEvent.submit(save().closest('form')!);
     expect(submit).toHaveBeenCalledTimes(1);
@@ -85,8 +91,8 @@ describe('Task detail responsible users', () => {
         onSubmit={submit}
       />,
     );
-    await screen.findByRole('checkbox', { name: candidateId });
-    fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(currentId) }));
+    await screen.findByRole('checkbox', { name: 'Candidata' });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Integrante \(asignación actual/ }));
     await act(async () => fireEvent.click(save()));
     expect(submit).toHaveBeenCalledWith({ assigneeIds: [] });
   });
@@ -109,12 +115,12 @@ describe('Task detail responsible users', () => {
         ]}
       />,
     );
-    await screen.findByRole('checkbox', { name: /dev-student-01/ });
-    expect(screen.getByRole('checkbox', { name: /dev-student-01/ })).toBeDisabled();
-    expect(screen.queryByRole('checkbox', { name: new RegExp(removed) })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: new RegExp(outsider) })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: currentId }));
-    fireEvent.click(screen.getByRole('checkbox', { name: currentId }));
+    await screen.findByRole('checkbox', { name: /Persona d/ });
+    expect(screen.getByRole('checkbox', { name: /Persona d/ })).toBeDisabled();
+    expect(screen.queryByRole('checkbox', { name: 'Persona 4' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Persona 5' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Actual' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Actual' }));
     fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Título cambiado' } });
     await act(async () => fireEvent.click(save()));
     expect(submit).toHaveBeenCalledWith({ title: 'Título cambiado' });
@@ -138,12 +144,12 @@ describe('Task detail responsible users', () => {
     fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Título cambiado' } });
     await screen.findByText(/Sin conexión/);
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar miembros' }));
-    fireEvent.click(await screen.findByRole('checkbox', { name: candidateId }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Candidata' }));
     fireEvent.click(save());
     expect(await screen.findByRole('alert')).toHaveTextContent('Miembro ya retirado');
     expect(screen.getByLabelText('Título *')).toHaveValue('Título cambiado');
-    expect(screen.getByRole('checkbox', { name: candidateId })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: new RegExp(currentId) })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Candidata' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Integrante \(asignación actual/ })).toBeChecked();
   });
 
   it.each(['resolve', 'reject'] as const)(
@@ -209,7 +215,7 @@ describe('Task detail responsible users', () => {
           onSubmit={submit}
         />,
       );
-      fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(currentId) }));
+      fireEvent.click(screen.getByRole('checkbox', { name: /Integrante \(asignación actual/ }));
       fireEvent.click(save());
       rerender(
         <EditTaskModal
@@ -258,7 +264,7 @@ describe('Task detail responsible users', () => {
     );
     expect(await screen.findByText('Sin actividad registrada.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Reintentar historial/ })).not.toBeInTheDocument();
-    await screen.findByRole('checkbox', { name: candidateId });
+    await screen.findByRole('checkbox', { name: 'Candidata' });
   });
 
   it('valida el patch antes de despachar una actualización inválida', async () => {
@@ -272,7 +278,7 @@ describe('Task detail responsible users', () => {
         onSubmit={submit}
       />,
     );
-    await screen.findByRole('checkbox', { name: candidateId });
+    await screen.findByRole('checkbox', { name: 'Candidata' });
     fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'x' } });
     fireEvent.submit(save().closest('form')!);
     expect(submit).not.toHaveBeenCalled();

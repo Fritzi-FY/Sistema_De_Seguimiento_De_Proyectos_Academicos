@@ -30,6 +30,7 @@ describe('Institutional Google D09 first-activation & UX safety (G01-G15)', () =
     let nonce = '';
     let challenge = '';
     let exchanges = 0;
+    let forgedToken = false;
     let nextClaims: { sub: string; email: string; email_verified: boolean; hd?: string } = {
       sub: 'google-sub-student-1',
       email: 'new.student@unsch.edu.pe',
@@ -66,7 +67,12 @@ describe('Institutional Google D09 first-activation & UX safety (G01-G15)', () =
         .setIssuedAt()
         .setExpirationTime('5m')
         .sign(privateKey);
-      return Response.json({ id_token: idToken, access_token: 'synthetic-provider-access-secret' });
+      const parts = idToken.split('.');
+      const delivered = forgedToken ? `${parts[0]}.${parts[1]}.invalidsignature` : idToken;
+      return Response.json({
+        id_token: delivered,
+        access_token: 'synthetic-provider-access-secret',
+      });
     });
 
     const database: {
@@ -392,6 +398,31 @@ describe('Institutional Google D09 first-activation & UX safety (G01-G15)', () =
       );
       return { cb, state, cookie };
     };
+
+    forgedToken = true;
+    const beforeForged = JSON.stringify({
+      users: database.auth_user,
+      accounts: database.auth_account,
+      authorizations,
+    });
+    const forged = await runSocialFlow({
+      sub: 'google-sub-student-1',
+      email: 'new.student@unsch.edu.pe',
+      email_verified: true,
+      hd: 'unsch.edu.pe',
+    });
+    expect(
+      new URL(forged.cb.headers.get('location')!, origin).searchParams.get('auth_error'),
+    ).toBeTruthy();
+    expect(database.auth_session).toHaveLength(0);
+    expect(
+      JSON.stringify({
+        users: database.auth_user,
+        accounts: database.auth_account,
+        authorizations,
+      }),
+    ).toBe(beforeForged);
+    forgedToken = false;
 
     // G01: First activation of student without password
     const g01 = await runSocialFlow({

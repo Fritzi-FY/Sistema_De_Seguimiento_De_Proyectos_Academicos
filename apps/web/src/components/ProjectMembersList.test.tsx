@@ -12,6 +12,7 @@ describe('ProjectMembersList Component', () => {
       id: '11111111-1111-4111-8111-111111111111',
       projectId: '99999999-9999-4999-8999-999999999999',
       userId: 'dev-student-01',
+      name: 'Ana Estudiante',
       role: 'owner',
       status: 'active',
       removedAt: null,
@@ -22,6 +23,7 @@ describe('ProjectMembersList Component', () => {
       id: '22222222-2222-4222-8222-222222222222',
       projectId: '99999999-9999-4999-8999-999999999999',
       userId: 'dev-student-02',
+      name: 'Luis Estudiante',
       role: 'collaborator',
       status: 'active',
       removedAt: null,
@@ -71,9 +73,10 @@ describe('ProjectMembersList Component', () => {
     );
 
     expect(screen.getByTestId('members-list')).toBeInTheDocument();
-    expect(screen.getByText('dev-student-01')).toBeInTheDocument();
+    expect(screen.getByText('Ana Estudiante')).toBeInTheDocument();
     expect(screen.getByText('Propietario')).toBeInTheDocument();
-    expect(screen.getByText('dev-student-02')).toBeInTheDocument();
+    expect(screen.getByText('Luis Estudiante')).toBeInTheDocument();
+    expect(screen.queryByText('dev-student-02')).not.toBeInTheDocument();
     expect(screen.getByText('Colaborador')).toBeInTheDocument();
   });
 

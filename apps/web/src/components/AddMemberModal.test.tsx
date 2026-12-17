@@ -6,7 +6,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AddMemberModal } from './AddMemberModal.js';
 
 describe('AddMemberModal Component', () => {
-  const validUuid = '550e8400-e29b-41d4-a716-446655440000';
+  const validEmail = 'persona@unsch.edu.pe';
 
   it('no debe renderizar nada cuando isOpen es false', () => {
     const { container } = render(
@@ -26,34 +26,30 @@ describe('AddMemberModal Component', () => {
     render(<AddMemberModal isOpen={true} isCreator={true} onClose={vi.fn()} onSubmit={vi.fn()} />);
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByLabelText(/Identificador del Usuario \(UUID\) \*/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Correo institucional \*/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Rol en el proyecto/i)).toBeInTheDocument();
     const roleSelect = screen.getByLabelText(/Rol en el proyecto/i) as HTMLSelectElement;
     expect(roleSelect.value).toBe('collaborator');
     expect(roleSelect).toBeDisabled();
   });
 
-  it('debe validar reactivamente el formato UUID e impedir el envío si es inválido', () => {
+  it('debe validar reactivamente el correo institucional e impedir el envío si es inválido', () => {
     render(<AddMemberModal isOpen={true} isCreator={true} onClose={vi.fn()} onSubmit={vi.fn()} />);
 
-    const input = screen.getByLabelText(/Identificador del Usuario \(UUID\) \*/i);
+    const input = screen.getByLabelText(/Correo institucional \*/i);
     const submitBtn = screen.getByRole('button', { name: /Agregar Integrante/i });
 
     // Inicialmente vacío: botón deshabilitado
     expect(submitBtn).toBeDisabled();
 
-    // Valor no UUID
+    // Valor no válido
     fireEvent.change(input, { target: { value: 'usuario-invalido' } });
-    expect(
-      screen.getByText(/identificador de usuario debe ser un UUID válido/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Ingresa un correo institucional válido/i)).toBeInTheDocument();
     expect(submitBtn).toBeDisabled();
 
-    // Valor UUID válido
-    fireEvent.change(input, { target: { value: validUuid } });
-    expect(
-      screen.queryByText(/identificador de usuario debe ser un UUID válido/i),
-    ).not.toBeInTheDocument();
+    // Correo institucional válido
+    fireEvent.change(input, { target: { value: validEmail } });
+    expect(screen.queryByText(/Ingresa un correo institucional válido/i)).not.toBeInTheDocument();
     expect(submitBtn).not.toBeDisabled();
   });
 
@@ -70,15 +66,15 @@ describe('AddMemberModal Component', () => {
       />,
     );
 
-    const input = screen.getByLabelText(/Identificador del Usuario \(UUID\) \*/i);
-    fireEvent.change(input, { target: { value: validUuid } });
+    const input = screen.getByLabelText(/Correo institucional \*/i);
+    fireEvent.change(input, { target: { value: validEmail } });
 
     const submitBtn = screen.getByRole('button', { name: /Agregar Integrante/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(onSubmitMock).toHaveBeenCalledWith({
-        userId: validUuid,
+        email: validEmail,
         role: 'collaborator',
       });
     });
@@ -95,8 +91,8 @@ describe('AddMemberModal Component', () => {
       <AddMemberModal isOpen={true} isCreator={true} onClose={vi.fn()} onSubmit={onSubmitMock} />,
     );
 
-    const input = screen.getByLabelText(/Identificador del Usuario \(UUID\) \*/i);
-    fireEvent.change(input, { target: { value: validUuid } });
+    const input = screen.getByLabelText(/Correo institucional \*/i);
+    fireEvent.change(input, { target: { value: validEmail } });
 
     const submitBtn = screen.getByRole('button', { name: /Agregar Integrante/i });
     fireEvent.click(submitBtn);
@@ -127,8 +123,8 @@ describe('AddMemberModal Component', () => {
       />,
     );
 
-    const input = screen.getByLabelText(/Identificador del Usuario \(UUID\) \*/i);
-    fireEvent.change(input, { target: { value: validUuid } });
+    const input = screen.getByLabelText(/Correo institucional \*/i);
+    fireEvent.change(input, { target: { value: validEmail } });
 
     const submitBtn = screen.getByRole('button', { name: /Agregar Integrante/i });
     fireEvent.click(submitBtn);
@@ -164,8 +160,8 @@ describe('AddMemberModal Component', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onCloseMock).toHaveBeenCalledTimes(1);
 
-    fireEvent.change(screen.getByLabelText(/Identificador del Usuario \(UUID\) \*/i), {
-      target: { value: validUuid },
+    fireEvent.change(screen.getByLabelText(/Correo institucional \*/i), {
+      target: { value: validEmail },
     });
     fireEvent.click(screen.getByRole('button', { name: /Agregar Integrante/i }));
 

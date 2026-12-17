@@ -57,14 +57,33 @@ function applyText(text: string) {
 describe('List server filter integration', () => {
   it('reinicia página atómicamente y conserva filtros aplicados al paginar/reintentar, independientemente del borrador', async () => {
     const fetcher = vi.fn().mockImplementation(async (_id, query) => page(query.page));
-    render(<TaskListView projectId="A" tasksFetcher={fetcher} boardFetcher={async () => board} />);
+    render(
+      <TaskListView
+        projectId="A"
+        members={[
+          {
+            id: columnId,
+            userId: columnId,
+            projectId: 'A',
+            name: 'Ana',
+            role: 'collaborator',
+            status: 'active',
+            joinedAt: '',
+            updatedAt: '',
+            removedAt: null,
+          },
+        ]}
+        tasksFetcher={fetcher}
+        boardFetcher={async () => board}
+      />,
+    );
     await screen.findByRole('option', { name: 'Por hacer' });
     await screen.findByText('Zeta');
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
     await screen.findByText(/Página 2 de 2/);
     fireEvent.change(screen.getByLabelText('Columna'), { target: { value: columnId } });
     fireEvent.change(screen.getByLabelText('Prioridad'), { target: { value: 'HIGH' } });
-    fireEvent.change(screen.getByLabelText('Responsable (UUID)'), { target: { value: columnId } });
+    fireEvent.change(screen.getByLabelText('Responsable'), { target: { value: columnId } });
     fireEvent.change(screen.getByLabelText('Etiqueta exacta'), { target: { value: ' UX ' } });
     applyText(' QA ');
     await screen.findByText(/Página 1 de 2/);

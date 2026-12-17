@@ -17,6 +17,7 @@ export const CurrentUserSchema = z
     email: z.string().email(),
     name: z.string(),
     expiresAt: z.string().datetime(),
+    googleLinked: z.boolean().optional(),
   })
   .strict();
 export type CurrentUser = z.infer<typeof CurrentUserSchema>;

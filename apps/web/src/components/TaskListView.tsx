@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type {
   BoardResponse,
   ListTasksQuery,
+  MembershipResponse,
   PaginatedTasksResponse,
   TaskPriorityDto,
 } from '@is488/shared';
@@ -31,6 +32,7 @@ const PRIORITY_BADGE: Record<TaskPriorityDto, { label: string; variant: BadgeVar
 export interface TaskListViewProps {
   refreshKey?: number;
   projectId: string;
+  members?: MembershipResponse[];
   tasksFetcher?: TaskPageFetcher;
   boardFetcher?: (projectId: string, options?: { signal?: AbortSignal }) => Promise<BoardResponse>;
 }
@@ -42,6 +44,7 @@ export function TaskListView(props: TaskListViewProps) {
 function ProjectTaskList({
   refreshKey = 0,
   projectId,
+  members = [],
   tasksFetcher = fetchPage,
   boardFetcher = fetchBoard,
 }: TaskListViewProps) {
@@ -105,6 +108,7 @@ function ProjectTaskList({
   return (
     <div aria-label="Lista de tareas" aria-busy={loading} className="space-y-4">
       <TaskFiltersBar
+        members={members.filter((member) => member.projectId === projectId)}
         columns={board?.columns ?? []}
         columnsLoading={columnsLoading}
         columnsError={columnsError}

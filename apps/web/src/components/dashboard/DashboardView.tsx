@@ -14,14 +14,9 @@ import {
   Bell,
   CheckCircle2,
   AlertCircle,
-  Server,
-  RefreshCw,
-  Loader2,
   ArrowRight,
-  Info,
 } from 'lucide-react';
 import { fetchProjects } from '../../services/project.service.js';
-import { fetchSystemHealth } from '../../services/health.service.js';
 import {
   getReviewNotifications,
   ReviewNotificationFetchError,
@@ -158,7 +153,6 @@ export interface DashboardViewProps {
 }
 
 const defaultProjectsFetcher: DashboardProjectsFetcher = () => fetchProjects();
-const defaultHealthFetcher: DashboardHealthFetcher = () => fetchSystemHealth();
 const defaultNow = () => new Date();
 const defaultNotificationsFetcher: DashboardNotificationsFetcher = (query, options) =>
   getReviewNotifications(query, options);
@@ -282,73 +276,6 @@ function StatCardSkeleton() {
       </div>
       <Skeleton className="h-8 w-16 rounded" label="Cargando indicador..." />
     </div>
-  );
-}
-
-// ─── Health section ───────────────────────────────────────────────────────────
-
-function HealthSection({ state, onRetry }: { state: HealthState; onRetry: () => void }) {
-  return (
-    <section
-      aria-labelledby="health-section-title"
-      className="rounded-xl border border-border bg-surface p-5 shadow-sm"
-    >
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Server className="h-4 w-4 text-foreground-secondary" aria-hidden="true" />
-          <h3 id="health-section-title" className="text-sm font-semibold text-foreground">
-            Estado del sistema
-          </h3>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onRetry}
-          disabled={state.status === 'loading'}
-          aria-label="Actualizar estado del sistema"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${state.status === 'loading' ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
-          Actualizar
-        </Button>
-      </div>
-
-      {state.status === 'loading' && (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-busy="true"
-          className="flex items-center gap-2 text-xs text-foreground-secondary"
-        >
-          <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
-          Verificando disponibilidad del backend...
-        </div>
-      )}
-
-      {state.status === 'success' && (
-        <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="flex items-center gap-1.5 font-medium text-status-success">
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            Backend operativo
-          </span>
-          <span className="text-foreground-muted">v{state.data.version}</span>
-          <span className="font-mono text-foreground-muted">{state.data.timestamp}</span>
-        </div>
-      )}
-
-      {state.status === 'error' && (
-        <div
-          role="alert"
-          aria-live="assertive"
-          className="flex items-center gap-2 text-xs text-status-danger"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{state.message}</span>
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -608,10 +535,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigateToNotifications,
   projectsState: controlledProjectsState,
   onRetryProjects,
-  healthState: controlledHealthState,
-  onRetryHealth,
   projectsFetcher = defaultProjectsFetcher,
-  healthFetcher = defaultHealthFetcher,
   notificationsFetcher = defaultNotificationsFetcher,
   now: getNow = defaultNow,
 }) => {
@@ -640,17 +564,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [getNow]);
 
   const isProjectsControlled = controlledProjectsState !== undefined;
-  const isHealthControlled = controlledHealthState !== undefined;
 
   const [internalProjectsState, setInternalProjectsState] = useState<ProjectsState>({
     status: 'loading',
   });
-  const [internalHealthState, setInternalHealthState] = useState<HealthState>({
-    status: 'loading',
-  });
 
   const projectsState = controlledProjectsState ?? internalProjectsState;
-  const healthState = controlledHealthState ?? internalHealthState;
 
   const loadProjects = useCallback(async () => {
     setInternalProjectsState({ status: 'loading' });
@@ -665,21 +584,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   }, [projectsFetcher]);
 
-  const loadHealth = useCallback(async () => {
-    setInternalHealthState({ status: 'loading' });
-    try {
-      const data = await healthFetcher();
-      setInternalHealthState({ status: 'success', data });
-    } catch (err) {
-      setInternalHealthState({
-        status: 'error',
-        message: err instanceof Error ? err.message : 'Error al verificar el sistema',
-      });
-    }
-  }, [healthFetcher]);
-
   const handleRetryProjects = onRetryProjects ?? (() => void loadProjects());
-  const handleRetryHealth = onRetryHealth ?? (() => void loadHealth());
 
   // Launch only uncontrolled fetches in parallel on mount — each section fails independently
   useEffect(() => {
@@ -701,29 +606,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           }
         })();
       }
-
-      if (!isHealthControlled) {
-        setInternalHealthState({ status: 'loading' });
-        void (async () => {
-          try {
-            const data = await healthFetcher();
-            if (!cancelled) setInternalHealthState({ status: 'success', data });
-          } catch (err) {
-            if (!cancelled)
-              setInternalHealthState({
-                status: 'error',
-                message: err instanceof Error ? err.message : 'Error al verificar el sistema',
-              });
-          }
-        })();
-      }
     };
 
     void run();
     return () => {
       cancelled = true;
     };
-  }, [isProjectsControlled, isHealthControlled, projectsFetcher, healthFetcher]);
+  }, [isProjectsControlled, projectsFetcher]);
 
   const stats =
     projectsState.status === 'success' ? computeProjectStats(projectsState.data, currentNow) : null;
@@ -841,23 +730,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           sessionSuspended={sessionSuspended}
           onNavigateToNotifications={onNavigateToNotifications}
         />
-      )}
-
-      {/* ── System health ── */}
-      <HealthSection state={healthState} onRetry={handleRetryHealth} />
-
-      {/* ── Admin note (non-student, non-teacher) ── */}
-      {user.role !== 'student' && user.role !== 'teacher' && (
-        <div
-          role="note"
-          className="flex items-start gap-2 rounded-lg border border-status-info/30 bg-status-info-bg p-3 text-xs text-status-info"
-        >
-          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            El panel diferenciado para el rol <strong>{user.role}</strong> está en desarrollo. Se
-            muestran únicamente los datos autorizados actualmente.
-          </span>
-        </div>
       )}
     </div>
   );

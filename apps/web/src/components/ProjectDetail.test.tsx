@@ -110,15 +110,15 @@ describe('ProjectDetail Component', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeInTheDocument();
 
-    const input = screen.getByLabelText(/Identificador del Usuario \(UUID\) \*/i);
-    fireEvent.change(input, { target: { value: '550e8400-e29b-41d4-a716-446655440000' } });
+    const input = screen.getByLabelText(/Correo institucional \*/i);
+    fireEvent.change(input, { target: { value: 'persona@unsch.edu.pe' } });
 
     const submitBtn = within(dialog).getByRole('button', { name: /Agregar Integrante/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(memberAdderMock).toHaveBeenCalledWith(sampleProject.id, {
-        userId: '550e8400-e29b-41d4-a716-446655440000',
+        email: 'persona@unsch.edu.pe',
         role: 'collaborator',
       });
       expect(

@@ -655,7 +655,9 @@ export class BetterAuthSessionAdapter implements IdentitySessionPort {
     if (!value || !value.user.emailVerified) return null;
     const grant = (
       await this.pool.query(
-        'SELECT role FROM public.auth_role_grants WHERE user_id=$1 AND active',
+        `SELECT g.role, EXISTS (SELECT 1 FROM public.auth_account a
+          WHERE a."userId" = g.user_id AND a."providerId" = 'google') AS "googleLinked"
+         FROM public.auth_role_grants g WHERE g.user_id=$1 AND g.active`,
         [value.user.id],
       )
     ).rows[0];
@@ -666,6 +668,7 @@ export class BetterAuthSessionAdapter implements IdentitySessionPort {
       email: value.user.email,
       name: value.user.name,
       expiresAt: value.session.expiresAt.toISOString(),
+      googleLinked: grant.googleLinked === true,
     });
   }
   private request(path: string, headers: Headers, body: unknown) {

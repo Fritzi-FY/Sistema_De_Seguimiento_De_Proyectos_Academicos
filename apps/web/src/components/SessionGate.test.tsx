@@ -199,6 +199,30 @@ describe('session gate', () => {
     ).toBe('MyCurrentPass123!');
     expect(screen.getByText(/Private/)).toBeVisible();
   });
+  it('keeps an authenticated form visible during coalesced focus and visibility checks and removes it on revocation', async () => {
+    let resolve!: (value: typeof user | null) => void;
+    vi.mocked(identity.currentUser)
+      .mockResolvedValueOnce(user)
+      .mockReturnValueOnce(new Promise((done) => (resolve = done)));
+    render(<SessionGate />);
+    fireEvent.click(await screen.findByTestId('open-google-link'));
+    const password = screen.getByLabelText(/Confirma tu contraseña actual/i);
+    fireEvent.change(password, { target: { value: 'retained-value' } });
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(identity.currentUser).toHaveBeenCalledTimes(2);
+    expect(password).toBeVisible();
+    expect(password).toHaveValue('retained-value');
+    expect(screen.getByText(/Private/)).toBeVisible();
+    expect(screen.queryByText(/Comprobando sesión/)).not.toBeInTheDocument();
+
+    await act(async () => resolve(null));
+    expect(screen.queryByText(/Private/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
+  });
   it.each([
     ['institutional_access_denied', 'No fue posible iniciar sesión con esa cuenta institucional'],
     ['oauth_state_invalid', 'expiró o ya fue utilizada'],

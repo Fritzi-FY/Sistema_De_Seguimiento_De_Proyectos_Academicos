@@ -6,6 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  "upload_source_maps": false,
   "observability": {
     "enabled": true,
     "redact_query_string": true,

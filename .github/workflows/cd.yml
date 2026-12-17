@@ -1,99 +1,145 @@
-name: Continuous Delivery (Staging / Production)
+name: Continuous Delivery QA
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: ['CI Baseline']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      environment:
-        description: 'Target environment'
-        required: true
-        default: 'staging'
-        type: choice
-        options:
-          - staging
-          - production
-      base_url:
-        description: 'Public HTTPS URL for post-deployment smoke check'
-        required: true
-        type: string
 
 permissions:
   contents: read
+  actions: read
+  checks: read
+  pull-requests: read
   deployments: write
 
+concurrency:
+  group: is488-qa-delivery
+  cancel-in-progress: false
+
 jobs:
-  pre-deploy-gates:
-    name: Pre-deploy Verification Gates
+  gate:
     runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Quality gates and build
+      - name: Reject unapproved triggers
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          UPSTREAM_EVENT: ${{ github.event.workflow_run.event }}
+          UPSTREAM_RESULT: ${{ github.event.workflow_run.conclusion }}
+          UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
-          npm run format:check
-          npm run lint
-          npm run typecheck
-          npm test
-          npm run build
-
-  deploy-cloudflare:
-    name: Deploy to Cloudflare (${{ inputs.environment || 'staging' }})
-    needs: pre-deploy-gates
-    runs-on: ubuntu-latest
-    environment: ${{ inputs.environment || 'staging' }}
-    if: github.event_name == 'workflow_dispatch'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+          if [ "$EVENT" = workflow_dispatch ]; then
+            test "$REF" = refs/heads/main
+          else
+            test "$EVENT" = workflow_run
+            test "$UPSTREAM_EVENT" = push
+            test "$UPSTREAM_RESULT" = success
+            test "$UPSTREAM_BRANCH" = main
+          fi
+      - name: Select main candidate
+        id: candidate
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.candidate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
+      - name: Verify gate behavior
+        run: node --test scripts/qa-delivery-gate.test.mjs
+      - name: Require approved PR, protections and passing checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SHA: ${{ steps.candidate.outputs.sha }}
+        run: node scripts/qa-delivery-gate.mjs
 
-      - name: Install dependencies and build
+  deploy-qa:
+    needs: gate
+    runs-on: ubuntu-latest
+    environment: qa
+    timeout-minutes: 20
+    env:
+      CANDIDATE_SHA: ${{ needs.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Require QA deployment credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+      - name: Install locked dependencies and build frontend
         run: |
           npm ci
-          npm run build
-
-      - name: Verify pending SQL migrations (plan)
-        if: secrets.MIGRATION_DATABASE_URL != ''
-        env:
-          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
-        run: npm run migrate:plan -w @is488/api
-
-      - name: Deploy Worker with Wrangler
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: apps/api
-          command: deploy --env ${{ inputs.environment }}
-
-      - name: Post-deploy lightweight smoke checks (/api/health & /api/openapi.json)
-        env:
-          BASE_URL: ${{ inputs.base_url }}
-        run: node scripts/smoke-check.mjs
-
-      - name: Record deployment revision in Job Summary
+          npm run build -w @is488/shared
+          npm run build -w @is488/web
+      - name: Build the QA Worker artifact
+        working-directory: apps/api
+        run: npx --no-install wrangler deploy --dry-run --config wrangler.qa.jsonc --outdir ../../.qa-build
+      - name: Fingerprint and verify the artifact
         run: |
-          {
-            echo "### Deployment Record";
-            echo "- Environment: ${{ inputs.environment }}";
-            echo "- Commit: ${{ github.sha }}";
-            echo "- Timestamp (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)";
-            echo "- Rollback command: \`npx wrangler rollback --env ${{ inputs.environment }}\`";
-          } >> "$GITHUB_STEP_SUMMARY"
+          DIGEST=$(node scripts/qa-artifact.mjs create)
+          echo "BUILD_DIGEST=$DIGEST" >> "$GITHUB_ENV"
+          node scripts/qa-artifact.mjs verify
+      - name: Verify the exact bundle is deployable
+        working-directory: apps/api
+        run: npx --no-install wrangler deploy ../../.qa-build/index.js --no-bundle --dry-run --config wrangler.qa.jsonc
+      - name: Preserve validated artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-build-${{ needs.gate.outputs.sha }}
+          include-hidden-files: true
+          path: |
+            .qa-build/index.js
+            .qa-build/artifact-manifest.json
+            apps/api/wrangler.qa.jsonc
+            apps/web/dist
+          if-no-files-found: error
+      - name: Recheck the artifact and main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/qa-artifact.mjs verify
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$CANDIDATE_SHA"
+      - name: Deploy the verified artifact to QA
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --no-install wrangler deploy ../../.qa-build/index.js --no-bundle --config wrangler.qa.jsonc --message "sha=$CANDIDATE_SHA build=$BUILD_DIGEST run=$GITHUB_RUN_ID" > "$RUNNER_TEMP/qa-deploy.log"
+      - name: Record deployed Worker version and deployment
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          VERSION_ID=$(sed -n 's/^Current Version ID: //p' "$RUNNER_TEMP/qa-deploy.log" | tail -n 1)
+          npx --no-install wrangler deployments list --config wrangler.qa.jsonc --json > "$RUNNER_TEMP/qa-deployments.json"
+          node ../../scripts/qa-deployment-record.mjs "$RUNNER_TEMP/qa-deployments.json" "$VERSION_ID" "$CANDIDATE_SHA" "$BUILD_DIGEST" "$RUNNER_TEMP/qa-record.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test QA
+        env:
+          BASE_URL: https://is488-api-qa.fritz-flores-27.workers.dev
+        run: node scripts/smoke-check.mjs
+      - name: Preserve sanitized deployment record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-deployment-${{ needs.gate.outputs.sha }}
+          path: ${{ runner.temp }}/qa-record.json
+          if-no-files-found: warn

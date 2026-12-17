@@ -23,6 +23,7 @@ it('exercises valid, replay, replacement and swallowed second-read failures thro
   let nonce = '';
   let challenge = '';
   let exchanges = 0;
+  let forgedToken = false;
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);
     if (req.url === `${issuer}/.well-known/openid-configuration`)
@@ -53,12 +54,15 @@ it('exercises valid, replay, replacement and swallowed second-read failures thro
       .setIssuedAt()
       .setExpirationTime('5m')
       .sign(privateKey);
-    return Response.json({ id_token: idToken, access_token: 'synthetic-access' });
+    const parts = idToken.split('.');
+    const delivered = forgedToken ? `${parts[0]}.${parts[1]}.invalidsignature` : idToken;
+    return Response.json({ id_token: delivered, access_token: 'synthetic-access' });
   });
 
   async function scenario(
     fault:
       | 'none'
+      | 'forged'
       | 'concurrent'
       | 'replace'
       | 'modified'
@@ -78,6 +82,7 @@ it('exercises valid, replay, replacement and swallowed second-read failures thro
       | 'storageError'
       | 'revoked',
   ) {
+    forgedToken = fault === 'forged';
     const database: {
       user: object[];
       session: object[];
@@ -250,6 +255,8 @@ it('exercises valid, replay, replacement and swallowed second-read failures thro
             : null;
         },
       });
+      expect(options.socialProviders ?? {}).toEqual({});
+      expect(options.plugins).toHaveLength(1);
       return betterAuth(options).handler(request);
     };
     const callback = async () =>
@@ -304,6 +311,7 @@ it('exercises valid, replay, replacement and swallowed second-read failures thro
     } else if (
       [
         'unknownIdentity',
+        'forged',
         'duplicateIdentity',
         'missingUser',
         'unverified',
@@ -328,6 +336,7 @@ it('exercises valid, replay, replacement and swallowed second-read failures thro
   }
   for (const fault of [
     'none',
+    'forged',
     'concurrent',
     'replace',
     'modified',

@@ -13,9 +13,9 @@ const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const DEFAULT_TIMEOUT_MS = 8_000;
 
 export interface OpenRouterAIAdapterConfig {
-  /** API key de OpenRouter. Se lee de OPENROUTER_API_KEY si no se pasa explícitamente. */
+  /** API key de OpenRouter, suministrada por la composición del entorno. */
   apiKey?: string;
-  /** Nombre del modelo. Se lee de OPENROUTER_MODEL con fallback a 'google/gemini-2.0-flash-lite:free'. */
+  /** Nombre del modelo gratuito. */
   model?: string;
   /** Timeout en milisegundos. Por defecto: 8000. */
   timeoutMs?: number;
@@ -46,9 +46,8 @@ export class OpenRouterAIAdapter implements AIProviderPort {
   private readonly apiKey: string | undefined;
 
   constructor(config: OpenRouterAIAdapterConfig = {}) {
-    this.apiKey = config.apiKey ?? process.env['OPENROUTER_API_KEY'];
-    this.model =
-      config.model ?? process.env['OPENROUTER_MODEL'] ?? 'google/gemini-2.0-flash-lite:free';
+    this.apiKey = config.apiKey;
+    this.model = config.model ?? 'openrouter/free';
     this.timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
@@ -60,6 +59,9 @@ export class OpenRouterAIAdapter implements AIProviderPort {
       throw new AIAuthenticationError(
         'Credenciales del proveedor de IA no configuradas (OPENROUTER_API_KEY).',
       );
+    }
+    if (this.model !== 'openrouter/free' && !/^[\w.-]+\/[\w.:-]+:free$/.test(this.model)) {
+      throw new AIProviderUnavailableError('La configuración del modelo de IA no es válida.');
     }
 
     const internalController = new AbortController();
@@ -77,6 +79,7 @@ export class OpenRouterAIAdapter implements AIProviderPort {
       ],
       max_tokens: request.maxTokens ?? 600,
       temperature: request.temperature ?? 0.3,
+      provider: { max_price: { prompt: 0, completion: 0, request: 0 } },
       ...(request.responseFormat === 'json_object'
         ? { response_format: { type: 'json_object' } }
         : {}),
