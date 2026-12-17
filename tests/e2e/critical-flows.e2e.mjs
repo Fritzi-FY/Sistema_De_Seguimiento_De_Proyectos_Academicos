@@ -157,7 +157,9 @@ try {
       0,
       [
         `pg_ctl start failed: ${startRes.stderr || '(no stderr)'}`,
-        postgresLog ? `PostgreSQL server log:\n${postgresLog}` : 'PostgreSQL server log was not created.',
+        postgresLog
+          ? `PostgreSQL server log:\n${postgresLog}`
+          : 'PostgreSQL server log was not created.',
         postgresLog ? `Server log evidence: ${diagnosticFile}` : '',
       ]
         .filter(Boolean)
