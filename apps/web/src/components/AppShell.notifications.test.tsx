@@ -63,6 +63,21 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('Inbox integration with existing shell and session gate (mock HTTP)', () => {
+  it('hides a loaded dashboard summary during logout and keeps it hidden after logout', async () => {
+    vi.mocked(identity.currentUser).mockResolvedValue(user);
+    const pending = deferred<void>();
+    vi.mocked(identity.logout).mockReturnValue(pending.promise);
+    vi.mocked(notifications.getReviewNotifications).mockResolvedValue(page);
+    render(<SessionGate />);
+    expect(await screen.findByText('Revisión aprobada')).toBeInTheDocument();
+    expect(notifications.getReviewNotifications).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    expect(screen.queryByText('Revisión aprobada')).not.toBeInTheDocument();
+    expect(notifications.getReviewNotifications).toHaveBeenCalledTimes(1);
+    await act(async () => pending.resolve());
+    expect(await screen.findByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect(screen.queryByText('Revisión aprobada')).not.toBeInTheDocument();
+  });
   it.each(['teacher', 'admin', undefined] as const)(
     'does not expose navigation or query notifications without a student session: %s',
     async (role) => {
@@ -75,10 +90,11 @@ describe('Inbox integration with existing shell and session gate (mock HTTP)', (
   );
   it('loads on student navigation, clears on exit and queries fresh on reentry', async () => {
     vi.mocked(notifications.getReviewNotifications)
+      .mockResolvedValueOnce(empty)
       .mockResolvedValueOnce(page)
       .mockResolvedValue(empty);
     render(<AppShell user={user} />);
-    expect(notifications.getReviewNotifications).not.toHaveBeenCalled();
+    expect(notifications.getReviewNotifications).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Notificaciones' }));
     expect(await screen.findByText(item.projectId)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Notificaciones' })).toHaveAttribute(
@@ -89,7 +105,7 @@ describe('Inbox integration with existing shell and session gate (mock HTTP)', (
     expect(screen.queryByText(item.projectId)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Notificaciones' }));
     await screen.findByText('No hay notificaciones de revisión disponibles.');
-    expect(notifications.getReviewNotifications).toHaveBeenCalledTimes(2);
+    expect(notifications.getReviewNotifications).toHaveBeenCalledTimes(3);
     expect(notifications.getReviewNotifications).toHaveBeenLastCalledWith(
       { limit: 20, cursor: undefined },
       { signal: expect.any(AbortSignal) },
@@ -97,6 +113,7 @@ describe('Inbox integration with existing shell and session gate (mock HTTP)', (
   });
   it('discards immediately on identity or role changes and on session suspension', async () => {
     vi.mocked(notifications.getReviewNotifications)
+      .mockResolvedValueOnce(empty)
       .mockResolvedValueOnce(page)
       .mockResolvedValue(empty);
     const view = render(<AppShell user={user} />);
@@ -107,7 +124,7 @@ describe('Inbox integration with existing shell and session gate (mock HTTP)', (
     view.rerender(<AppShell user={user} />);
     await screen.findByText('No hay notificaciones de revisión disponibles.');
     view.rerender(<AppShell user={{ ...user, userId: '66666666-6666-4666-8666-666666666666' }} />);
-    await waitFor(() => expect(notifications.getReviewNotifications).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(notifications.getReviewNotifications).toHaveBeenCalledTimes(4));
     view.rerender(<AppShell user={{ ...user, role: 'teacher' }} />);
     expect(
       screen.queryByRole('heading', { name: 'Notificaciones de revisión' }),
@@ -121,7 +138,7 @@ describe('Inbox integration with existing shell and session gate (mock HTTP)', (
     render(<SessionGate />);
     fireEvent.click(await screen.findByRole('button', { name: 'Notificaciones' }));
     await screen.findByText(item.projectId);
-    const signal = vi.mocked(notifications.getReviewNotifications).mock.calls[0]![1]!.signal!;
+    const signal = vi.mocked(notifications.getReviewNotifications).mock.calls[1]![1]!.signal!;
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     expect(screen.queryByText(item.projectId)).not.toBeInTheDocument();
     expect(signal.aborted).toBe(true);
@@ -135,6 +152,7 @@ describe('Inbox integration with existing shell and session gate (mock HTTP)', (
       .mockResolvedValueOnce(user)
       .mockReturnValueOnce(pending.promise);
     vi.mocked(notifications.getReviewNotifications)
+      .mockResolvedValueOnce(empty)
       .mockResolvedValueOnce(page)
       .mockResolvedValue(empty);
     render(<SessionGate />);

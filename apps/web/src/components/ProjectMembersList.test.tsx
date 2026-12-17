@@ -114,4 +114,26 @@ describe('ProjectMembersList Component', () => {
     fireEvent.click(removeBtn);
     expect(onRemoveMock).toHaveBeenCalledWith('dev-student-02', sampleMembers[1]!.id);
   });
+
+  it('deshabilita acciones durante eliminación y muestra removeError accesible', () => {
+    const onDismiss = vi.fn();
+    render(
+      <ProjectMembersList
+        members={sampleMembers}
+        loading={false}
+        error={null}
+        removeError="No se pudo retirar al integrante"
+        isCreator={true}
+        onRemoveMember={vi.fn()}
+        removingUserId="dev-student-02"
+        onDismissRemoveError={onDismiss}
+      />,
+    );
+
+    expect(screen.getByTestId('remove-member-btn-dev-student-02')).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudo retirar al integrante');
+
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar aviso/i }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
 });

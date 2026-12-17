@@ -28,7 +28,9 @@ import {
   UserPlus,
   ShieldAlert,
   Sparkles,
+  RefreshCw,
 } from 'lucide-react';
+import { Badge, Button, Card, CardContent } from './ui/index.js';
 
 export interface ProjectDetailProps {
   taskPageFetcher?: TaskPageFetcher;
@@ -97,6 +99,7 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
   const [members, setMembers] = useState<MembershipResponse[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(true);
   const [membersError, setMembersError] = useState<string | null>(null);
+  const [removeMemberError, setRemoveMemberError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAIModalOpen, setIsAIModalOpen] = useState(false);
   const [canUseAIAssistant, setCanUseAIAssistant] = useState(false);
@@ -107,6 +110,7 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
   const loadMembers = useCallback(async () => {
     setLoadingMembers(true);
     setMembersError(null);
+    setRemoveMemberError(null);
     try {
       const data = await membersFetcher(project.id);
       setMembers(data);
@@ -149,11 +153,14 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
 
   const handleRemoveMember = async (userId: string, membershipId: string) => {
     setRemovingUserId(userId);
+    setRemoveMemberError(null);
     try {
       await memberRemover(project.id, userId, membershipId);
       setMembers((prev) => prev.filter((m) => m.id !== membershipId));
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Error al retirar integrante');
+      setRemoveMemberError(
+        err instanceof Error ? err.message : 'Error al retirar integrante del proyecto',
+      );
     } finally {
       setRemovingUserId(null);
     }
@@ -166,120 +173,118 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
       aria-labelledby="project-detail-title"
     >
       {/* Botón de volver y acciones superiores */}
-      <div className="flex items-center justify-between">
-        <button
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={onBack}
           data-testid="back-to-list-btn"
-          className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-unsch-garnet"
         >
-          <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Volver a la lista
-        </button>
+        </Button>
 
         {canUseAIAssistant && (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setIsAIModalOpen(true)}
             data-testid="open-ai-assistant-modal-btn"
-            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-unsch-garnet focus:outline-none focus:ring-2 focus:ring-unsch-garnet"
           >
-            <Sparkles className="mr-1.5 h-4 w-4 text-unsch-garnet" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
             Asistente IA
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Encabezado y resumen del proyecto */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-800">
-                {project.courseCode}
-              </span>
-              <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                  project.status === 'active'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
+      <Card>
+        <CardContent className="space-y-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="neutral" className="font-bold">
+                  {project.courseCode}
+                </Badge>
+                <Badge variant={project.status === 'active' ? 'success' : 'neutral'}>
+                  {project.status === 'active' ? 'Activo' : 'Archivado'}
+                </Badge>
+                {isCreator && <Badge variant="warning">Eres el Propietario</Badge>}
+              </div>
+
+              <h2
+                id="project-detail-title"
+                className="break-words text-xl font-bold tracking-tight text-foreground sm:text-2xl"
               >
-                {project.status === 'active' ? 'Activo' : 'Archivado'}
-              </span>
-              {isCreator && (
-                <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
-                  Eres el Propietario
-                </span>
+                {project.title}
+              </h2>
+
+              {project.description && (
+                <p className="max-w-3xl break-words text-sm leading-relaxed text-foreground-secondary">
+                  {project.description}
+                </p>
               )}
             </div>
 
-            <h2
-              id="project-detail-title"
-              className="text-2xl font-bold tracking-tight text-slate-900"
-            >
-              {project.title}
-            </h2>
-
-            {project.description && (
-              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
-                {project.description}
-              </p>
-            )}
-          </div>
-
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-unsch-garnet/10 text-unsch-garnet">
-            <FolderKanban className="h-6 w-6" aria-hidden="true" />
-          </div>
-        </div>
-
-        {/* Cronograma y metadatos */}
-        <div className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3">
-          <div className="flex items-center space-x-2.5 text-xs text-slate-600">
-            <Calendar className="h-4 w-4 text-slate-400" aria-hidden="true" />
-            <div>
-              <span className="block text-[11px] font-medium text-slate-400">Fecha de Inicio</span>
-              <span className="font-semibold text-slate-800">
-                {formatUtcDate(project.startDate)}
-              </span>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <FolderKanban className="h-6 w-6" aria-hidden="true" />
             </div>
           </div>
 
-          <div className="flex items-center space-x-2.5 text-xs text-slate-600">
-            <Clock className="h-4 w-4 text-slate-400" aria-hidden="true" />
-            <div>
-              <span className="block text-[11px] font-medium text-slate-400">
-                Fecha Estimada de Entrega
-              </span>
-              <span className="font-semibold text-slate-800">
-                {formatUtcDate(project.targetDate)}
-              </span>
+          {/* Cronograma y metadatos */}
+          <div className="grid grid-cols-1 gap-4 border-t border-border pt-5 sm:grid-cols-3">
+            <div className="flex items-center gap-2.5 text-xs text-foreground-secondary">
+              <Calendar className="h-4 w-4 shrink-0 text-foreground-muted" aria-hidden="true" />
+              <div className="min-w-0">
+                <span className="block text-[11px] font-medium text-foreground-muted">
+                  Fecha de Inicio
+                </span>
+                <span className="font-semibold text-foreground">
+                  {formatUtcDate(project.startDate)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 text-xs text-foreground-secondary">
+              <Clock className="h-4 w-4 shrink-0 text-foreground-muted" aria-hidden="true" />
+              <div className="min-w-0">
+                <span className="block text-[11px] font-medium text-foreground-muted">
+                  Fecha Estimada de Entrega
+                </span>
+                <span className="font-semibold text-foreground">
+                  {formatUtcDate(project.targetDate)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 text-xs text-foreground-secondary">
+              <User className="h-4 w-4 shrink-0 text-foreground-muted" aria-hidden="true" />
+              <div className="min-w-0">
+                <span className="block text-[11px] font-medium text-foreground-muted">
+                  Creado por
+                </span>
+                <span className="inline-block max-w-[180px] truncate font-mono font-semibold text-foreground">
+                  {project.creatorId}
+                </span>
+              </div>
             </div>
           </div>
+        </CardContent>
+      </Card>
 
-          <div className="flex items-center space-x-2.5 text-xs text-slate-600">
-            <User className="h-4 w-4 text-slate-400" aria-hidden="true" />
-            <div>
-              <span className="block text-[11px] font-medium text-slate-400">Creado por</span>
-              <span className="font-mono font-semibold text-slate-800 truncate max-w-[150px] inline-block">
-                {project.creatorId}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Sección del Tablero Kanban */}
+      {/* Sección del Tablero Kanban / Lista */}
       <section aria-labelledby="kanban-section-title" className="space-y-4">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
             <h3
               id="kanban-section-title"
-              className="text-lg font-bold tracking-tight text-slate-900"
+              className="text-lg font-bold tracking-tight text-foreground"
             >
               {view === 'board' ? 'Tablero de Tareas Kanban' : 'Lista de tareas'}
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-foreground-secondary">
               Seguimiento visual del flujo de trabajo y estado de las tareas del proyecto académico.
             </p>
           </div>
@@ -291,22 +296,26 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
           aria-describedby={pendingOperation ? 'task-view-pending' : undefined}
           className="flex flex-wrap items-center gap-3"
         >
-          {(['board', 'list'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view === value}
-              disabled={pendingOperation}
-              onClick={() => {
-                if (!pendingOperation) setView(value);
-              }}
-              className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 aria-pressed:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-unsch-garnet disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {value === 'board' ? 'Tablero' : 'Lista'}
-            </button>
-          ))}
-          <button
+          {(['board', 'list'] as const).map((value) => {
+            const active = view === value;
+            return (
+              <Button
+                key={value}
+                type="button"
+                variant={active ? 'secondary' : 'outline'}
+                aria-pressed={active}
+                disabled={pendingOperation}
+                onClick={() => {
+                  if (!pendingOperation) setView(value);
+                }}
+              >
+                {value === 'board' ? 'Tablero' : 'Lista'}
+              </Button>
+            );
+          })}
+          <Button
             type="button"
+            variant="outline"
             disabled={pendingOperation}
             aria-label={
               view === 'board' ? 'Actualizar vista de tablero' : 'Actualizar vista de lista'
@@ -314,22 +323,28 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
             onClick={() => {
               if (!pendingOperation) setRefreshKey((value) => value + 1);
             }}
-            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-unsch-garnet disabled:opacity-50"
           >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Actualizar {view === 'board' ? 'tablero' : 'lista'}
-          </button>
-          <span className="text-sm text-slate-700">
+          </Button>
+          <span className="text-sm text-foreground-secondary">
             {view === 'board'
               ? 'Arrastra tareas o gestiona las columnas.'
               : 'Consulta tareas y aplica filtros.'}
           </span>
         </div>
+
         {pendingOperation && (
-          <p id="task-view-pending" role="status">
+          <p
+            id="task-view-pending"
+            role="status"
+            className="text-xs font-medium text-status-warning"
+          >
             Operación de tarea pendiente o cambio de columnas pendiente. Espera a que termine para
             cambiar de vista.
           </p>
         )}
+
         {view === 'board' ? (
           <KanbanBoard
             refreshKey={refreshKey}
@@ -351,34 +366,35 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
 
       {/* Sección de integrantes */}
       <section aria-labelledby="members-section-title" className="space-y-4">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h3
               id="members-section-title"
-              className="text-lg font-bold tracking-tight text-slate-900"
+              className="text-lg font-bold tracking-tight text-foreground"
             >
               Integrantes del Proyecto ({members.length})
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-foreground-secondary">
               Miembros con acceso concedido para colaborar en este proyecto académico.
             </p>
           </div>
 
           {isCreator ? (
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={() => setIsModalOpen(true)}
               data-testid="open-add-member-modal-btn"
-              className="inline-flex items-center rounded-lg bg-unsch-garnet px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-unsch-garnet/90 focus:outline-none focus:ring-2 focus:ring-unsch-garnet"
+              className="self-start sm:self-auto"
             >
-              <UserPlus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
               Agregar Integrante
-            </button>
+            </Button>
           ) : (
-            <div className="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1 text-xs text-slate-600">
-              <ShieldAlert className="mr-1.5 h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-              <span>Solo el creador puede gestionar integrantes</span>
-            </div>
+            <Badge variant="neutral" className="self-start py-1 sm:self-auto">
+              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+              Solo el creador puede gestionar integrantes
+            </Badge>
           )}
         </div>
 
@@ -386,14 +402,15 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
           members={members}
           loading={loadingMembers}
           error={membersError}
+          removeError={removeMemberError}
           isCreator={isCreator}
           onRemoveMember={handleRemoveMember}
           removingUserId={removingUserId}
           onRetry={loadMembers}
+          onDismissRemoveError={() => setRemoveMemberError(null)}
         />
       </section>
 
-      {/* Modal para agregar integrante */}
       <AddMemberModal
         isOpen={isModalOpen}
         isCreator={isCreator}
@@ -401,7 +418,6 @@ const ProjectDetailContent: React.FC<ProjectDetailProps> = ({
         onSubmit={handleAddMember}
       />
 
-      {/* Modal del Asistente IA */}
       <ProjectAIAssistantModal
         isOpen={isAIModalOpen}
         projectId={project.id}

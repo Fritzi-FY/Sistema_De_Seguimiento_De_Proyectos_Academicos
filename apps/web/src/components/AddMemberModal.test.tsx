@@ -142,4 +142,40 @@ describe('AddMemberModal Component', () => {
     });
     expect(input).not.toBeDisabled();
   });
+
+  it('cierra con Escape cuando está inactivo y bloquea Escape durante el envío', async () => {
+    let resolveSubmit: () => void = () => {};
+    const onSubmitMock = vi.fn().mockReturnValue(
+      new Promise<void>((res) => {
+        resolveSubmit = res;
+      }),
+    );
+    const onCloseMock = vi.fn();
+
+    render(
+      <AddMemberModal
+        isOpen={true}
+        isCreator={true}
+        onClose={onCloseMock}
+        onSubmit={onSubmitMock}
+      />,
+    );
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCloseMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText(/Identificador del Usuario \(UUID\) \*/i), {
+      target: { value: validUuid },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Agregar Integrante/i }));
+
+    expect(screen.getByRole('button', { name: /Cerrar modal/i })).toBeDisabled();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCloseMock).toHaveBeenCalledTimes(1);
+
+    resolveSubmit();
+    await waitFor(() => {
+      expect(onCloseMock).toHaveBeenCalledTimes(2);
+    });
+  });
 });

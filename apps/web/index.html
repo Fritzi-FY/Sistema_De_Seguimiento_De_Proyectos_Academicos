@@ -8,8 +8,27 @@
       content="Sistema de Seguimiento de Proyectos Académicos de la Escuela Profesional de Ingeniería de Sistemas - UNSCH (IS488)"
     />
     <title>Sistema de Seguimiento de Proyectos Académicos — UNSCH IS488</title>
+    <script>
+      (function () {
+        try {
+          var key = 'is488.theme';
+          var stored = window.localStorage.getItem(key);
+          var mode =
+            stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+          var prefersDark =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
+          var root = document.documentElement;
+          root.classList.toggle('dark', resolved === 'dark');
+          root.style.colorScheme = resolved;
+          root.dataset.theme = resolved;
+          root.dataset.themeMode = mode;
+        } catch (_) {}
+      })();
+    </script>
   </head>
-  <body class="min-h-screen bg-background font-sans antialiased">
+  <body class="min-h-screen bg-canvas text-foreground font-sans antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -31,7 +31,8 @@ import { createTask, getAllProjectTasks, moveTask, updateTask } from '../service
 import { KanbanColumn } from './KanbanColumn.js';
 import { CreateTaskModal } from './CreateTaskModal.js';
 import { EditTaskModal } from './EditTaskModal.js';
-import { AlertCircle, RefreshCw, Loader2, FolderKanban } from 'lucide-react';
+import { AlertCircle, RefreshCw, FolderKanban } from 'lucide-react';
+import { Button, Card, EmptyState, Skeleton } from './ui/index.js';
 
 export const kanbanCollisionDetection: CollisionDetection = (args) => {
   if (!args.pointerCoordinates) return closestCorners(args);
@@ -153,6 +154,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const [editingTask, setEditingTask] = useState<TaskResponse | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [activeDragTask, setActiveDragTask] = useState<TaskResponse | null>(null);
+  const [dropTargetColumnId, setDropTargetColumnId] = useState<string | null>(null);
   const [pendingMove, setPendingMove] = useState<{
     operationId: number;
     projectId: string;
@@ -243,6 +245,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     moveOperationRef.current += 1;
     setPendingMove(null);
     setActiveDragTask(null);
+    setDropTargetColumnId(null);
     setMoveError(null);
     setMoveAnnouncement(
       'Arrastra una tarea con el puntero o enfócala y usa Espacio para moverla con el teclado.',
@@ -347,6 +350,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragTask(null);
+    setDropTargetColumnId(null);
     if (
       pendingMove ||
       pendingWrite ||
@@ -529,10 +533,22 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         role="status"
         aria-busy="true"
         data-testid="kanban-board-loading"
-        className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50/60 p-8 text-slate-500"
+        className="space-y-4 rounded-2xl border border-border bg-surface-elevated p-5"
       >
-        <Loader2 className="h-8 w-8 animate-spin text-unsch-garnet" aria-hidden="true" />
-        <span className="mt-3 text-sm font-medium text-slate-700">Cargando tablero Kanban...</span>
+        <p className="text-sm font-medium text-foreground-secondary">Cargando tablero Kanban...</p>
+        <div className="flex gap-4 overflow-x-auto pb-2">
+          {[0, 1, 2].map((col) => (
+            <Card key={col} className="w-72 shrink-0 space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-5 w-8 rounded-full" />
+              </div>
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </Card>
+          ))}
+        </div>
       </div>
     );
   }
@@ -542,23 +558,24 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       <div
         role="alert"
         data-testid="kanban-board-error"
-        className="rounded-2xl border border-rose-200 bg-rose-50/70 p-6 text-rose-900 shadow-sm"
+        className="rounded-xl border border-status-danger/30 bg-status-danger-bg p-5 text-foreground shadow-sm"
       >
-        <div className="flex items-start space-x-3">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
-          <div className="flex-1 space-y-2">
-            <h4 className="text-sm font-bold text-rose-900">Error al cargar el tablero</h4>
-            <p className="text-xs leading-relaxed text-rose-700">{error}</p>
-            <div className="pt-2">
-              <button
+        <div className="flex items-start gap-3">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-status-danger" aria-hidden="true" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <h4 className="text-sm font-bold text-status-danger">Error al cargar el tablero</h4>
+            <p className="text-xs leading-relaxed text-foreground-secondary">{error}</p>
+            <div className="pt-1">
+              <Button
                 type="button"
+                variant="danger"
+                size="sm"
                 onClick={() => setRetryKey((k) => k + 1)}
                 data-testid="kanban-retry-btn"
-                className="inline-flex items-center rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2"
               >
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reintentar
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -570,15 +587,12 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   if (sortedColumns.length === 0) {
     return (
-      <div
-        data-testid="kanban-board-empty"
-        className="flex min-h-[240px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-xs"
-      >
-        <FolderKanban className="h-10 w-10 text-slate-400" aria-hidden="true" />
-        <h4 className="mt-3 text-sm font-bold text-slate-800">Tablero sin columnas configuradas</h4>
-        <p className="mt-1 max-w-sm text-xs text-slate-500">
-          Este proyecto aún no cuenta con columnas registradas para organizar su flujo de tareas.
-        </p>
+      <div data-testid="kanban-board-empty">
+        <EmptyState
+          icon={<FolderKanban className="h-7 w-7" aria-hidden="true" />}
+          title="Tablero sin columnas configuradas"
+          description="Este proyecto aún no cuenta con columnas registradas para organizar su flujo de tareas."
+        />
       </div>
     );
   }
@@ -590,20 +604,39 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       onDragStart={({ active }) => {
         const task = tasks.find((item) => item.id === String(active.id)) ?? null;
         setActiveDragTask(task);
+        setDropTargetColumnId(null);
         if (task) setMoveAnnouncement(`Moviendo ${task.title}.`);
       }}
       onDragCancel={() => {
         setActiveDragTask(null);
+        setDropTargetColumnId(null);
         setMoveAnnouncement('Movimiento cancelado.');
       }}
       onDragOver={({ active, over }) => {
         const task = tasks.find((item) => item.id === String(active.id));
-        if (!task || !over) return;
+        if (
+          !task ||
+          !over ||
+          pendingMove ||
+          pendingWrite ||
+          columnManagerOpen ||
+          columnBusyRef.current ||
+          columnsNeedRefresh ||
+          isCreateModalOpen ||
+          editingTask
+        ) {
+          setDropTargetColumnId(null);
+          return;
+        }
         const overTask = tasks.find((item) => item.id === String(over.id));
         const columnId = overTask?.columnId ?? String(over.id).replace(/^column:/, '');
         const column = board?.columns.find((item) => item.id === columnId);
         const source = board?.columns.find((item) => item.id === task.columnId);
-        if (!column) return;
+        if (!column) {
+          setDropTargetColumnId(null);
+          return;
+        }
+        setDropTargetColumnId(column.id);
         const position =
           overTask?.orderIndex ??
           tasks.filter((item) => item.columnId === columnId && item.id !== task.id).length;
@@ -634,20 +667,21 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           />
         )}
         {columnsNeedRefresh && (
-          <div className="mb-4 space-y-2">
-            <p role="alert" className="text-sm text-rose-800">
+          <div className="mb-4 space-y-2 rounded-xl border border-status-danger/30 bg-status-danger-bg p-4">
+            <p role="alert" className="text-sm font-medium text-status-danger">
               {columnRefreshError}
             </p>
-            <button
+            <Button
               type="button"
+              variant="outline"
               disabled={pendingColumn}
               onClick={() => {
                 void runColumnAction().catch(() => {});
               }}
-              className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-unsch-garnet disabled:opacity-50"
             >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Actualizar tablero
-            </button>
+            </Button>
           </div>
         )}
         <p className="sr-only" aria-live="polite">
@@ -657,7 +691,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           <div
             role="alert"
             data-testid="kanban-move-error"
-            className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+            className="mb-4 rounded-xl border border-status-warning/30 bg-status-warning-bg p-3 text-sm text-foreground"
           >
             {moveError}
           </div>
@@ -670,6 +704,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 key={column.id}
                 column={column}
                 tasks={columnTasks}
+                isDropTarget={dropTargetColumnId === column.id}
                 onAddTask={handleAddTask}
                 onEditTask={handleEditTask}
                 isInteractionLocked={
@@ -706,7 +741,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 };
 
 const TaskCardPreview: React.FC<{ task: TaskResponse }> = ({ task }) => (
-  <div className="rounded-xl border border-slate-300 bg-white p-4 shadow-xl">
-    <span className="text-sm font-semibold text-slate-900">{task.title}</span>
-  </div>
+  <Card className="border-border-strong p-4 shadow-xl">
+    <span className="text-sm font-semibold text-foreground">{task.title}</span>
+  </Card>
 );

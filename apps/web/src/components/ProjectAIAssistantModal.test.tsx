@@ -314,4 +314,36 @@ describe('ProjectAIAssistantModal', () => {
     fireEvent.click(screen.getByTestId('close-ai-assistant-modal-btn'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('bloquea cierre por Escape, backdrop y botón cerrar mientras está cargando', async () => {
+    let resolvePromise: (value: AIAnalysisResponse) => void = () => {};
+    const pendingPromise = new Promise<AIAnalysisResponse>((resolve) => {
+      resolvePromise = resolve;
+    });
+    const summaryFetcher = vi.fn().mockReturnValue(pendingPromise);
+
+    render(
+      <ProjectAIAssistantModal
+        isOpen={true}
+        projectId="proj-123"
+        projectTitle="Sistema Académico"
+        onClose={onClose}
+        summaryFetcher={summaryFetcher}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('generate-ai-analysis-btn'));
+    expect(screen.getByTestId('ai-assistant-loading')).toBeInTheDocument();
+
+    expect(screen.getByTestId('close-ai-assistant-modal-btn')).toBeDisabled();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(dialog.parentElement!);
+    expect(onClose).not.toHaveBeenCalled();
+
+    resolvePromise(mockSuccessResponse);
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-assistant-success')).toBeInTheDocument();
+    });
+  });
 });

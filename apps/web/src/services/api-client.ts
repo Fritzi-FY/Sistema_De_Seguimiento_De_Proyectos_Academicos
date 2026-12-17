@@ -15,8 +15,9 @@ export function buildHeaders(user?: { userId?: string; role?: string }): Headers
   };
 }
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
   const response = await fetch(input, { ...init, credentials: 'same-origin' });
-  if (response.status === 401 && !devIdentityEnabled())
-    window.dispatchEvent(new Event('identity:unauthorized'));
+  if (response.status === 401 && !devIdentityEnabled() && !signal?.aborted)
+    window.dispatchEvent(new CustomEvent('identity:verify-unauthorized', { detail: { signal } }));
   return response;
 }

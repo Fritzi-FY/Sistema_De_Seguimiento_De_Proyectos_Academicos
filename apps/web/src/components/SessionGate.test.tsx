@@ -13,7 +13,34 @@ vi.mock('../services/identity.service.js', () => ({
   startGoogleLink: vi.fn(),
 }));
 vi.mock('./AppShell.js', () => ({
-  AppShell: ({ user }: { user: { userId: string } }) => <main>Private {user.userId}</main>,
+  AppShell: ({
+    user,
+    onSignOut,
+    onOpenGoogleLink,
+    signingOut,
+    signOutError,
+  }: {
+    user: { userId: string };
+    onSignOut?: () => void;
+    onOpenGoogleLink?: () => void;
+    signingOut?: boolean;
+    signOutError?: string;
+  }) => (
+    <main>
+      Private {user.userId}
+      {onOpenGoogleLink && (
+        <button type="button" data-testid="open-google-link" onClick={onOpenGoogleLink}>
+          Vincular Google institucional
+        </button>
+      )}
+      {onSignOut && (
+        <button type="button" disabled={signingOut} onClick={onSignOut}>
+          Cerrar sesión
+        </button>
+      )}
+      {signOutError && <p role="alert">{signOutError}</p>}
+    </main>
+  ),
 }));
 const user = {
   userId: '11111111-1111-4111-8111-111111111111',
@@ -82,6 +109,31 @@ describe('session gate', () => {
     render(<SessionGate />);
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo comprobar');
     expect(screen.queryByText(/Private/)).not.toBeInTheDocument();
+  });
+  it('diferencia visual y semánticamente mensajes informativos y de éxito frente a errores', async () => {
+    vi.mocked(identity.currentUser).mockResolvedValue(null);
+    vi.mocked(identity.requestVerification).mockResolvedValue();
+    vi.mocked(identity.confirmVerification).mockResolvedValue();
+
+    const { unmount } = render(<SessionGate />);
+    const emailInput = await screen.findByLabelText('Correo');
+    fireEvent.change(emailInput, { target: { value: 'student@unsch.edu.pe' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Solicitar verificación de correo' }));
+
+    const infoNotice = await screen.findByTestId('session-notice-info');
+    expect(infoNotice).toHaveAttribute('role', 'status');
+    expect(infoNotice).toHaveTextContent('recibirás instrucciones de verificación');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    unmount();
+
+    window.history.replaceState(null, '', '/verify-email?token=valid-token');
+    render(<SessionGate />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar correo' }));
+
+    const successNotice = await screen.findByTestId('session-notice-success');
+    expect(successNotice).toHaveAttribute('role', 'status');
+    expect(successNotice).toHaveTextContent('Correo verificado');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it('shows institutional Google login button and handles unavailable provider cleanly', async () => {
     vi.mocked(identity.currentUser).mockResolvedValue(null);

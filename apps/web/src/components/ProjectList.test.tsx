@@ -94,4 +94,49 @@ describe('ProjectList Component', () => {
     expect(screen.getByText('15/10/2026')).toBeInTheDocument();
     expect(screen.getByText('15/12/2026')).toBeInTheDocument();
   });
+
+  it('permite buscar por texto, filtrar por estado y limpiar filtros cuando no hay coincidencias', () => {
+    const archivedProject: ProjectResponse = {
+      ...sampleProject,
+      id: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
+      title: 'Proyecto Histórico Archivado',
+      courseCode: 'IS-400',
+      status: 'archived',
+    };
+
+    render(
+      <ProjectList
+        projects={[sampleProject, archivedProject]}
+        loading={false}
+        error={null}
+        onRetry={vi.fn()}
+        onOpenCreateModal={vi.fn()}
+      />,
+    );
+
+    const allBtn = screen.getByRole('button', { name: /Todos \(2\)/i });
+    const activeBtn = screen.getByRole('button', { name: /Activos \(1\)/i });
+    const archivedBtn = screen.getByRole('button', { name: /Archivados \(1\)/i });
+
+    expect(allBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(activeBtn).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(archivedBtn);
+    expect(archivedBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Proyecto de Tesis IS488')).not.toBeInTheDocument();
+    expect(screen.getByText('Proyecto Histórico Archivado')).toBeInTheDocument();
+
+    fireEvent.click(allBtn);
+    const searchInput = screen.getByRole('searchbox', { name: /Buscar proyectos/i });
+    fireEvent.change(searchInput, { target: { value: 'IS-488' } });
+    expect(screen.getByText('Proyecto de Tesis IS488')).toBeInTheDocument();
+    expect(screen.queryByText('Proyecto Histórico Archivado')).not.toBeInTheDocument();
+
+    fireEvent.change(searchInput, { target: { value: 'inexistente' } });
+    expect(screen.getByTestId('empty-filtered-projects-state')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Limpiar filtros/i }));
+    expect(screen.getByText('Proyecto de Tesis IS488')).toBeInTheDocument();
+    expect(screen.getByText('Proyecto Histórico Archivado')).toBeInTheDocument();
+  });
 });

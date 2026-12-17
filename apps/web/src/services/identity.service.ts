@@ -1,6 +1,10 @@
 import { CurrentUserSchema, LoginRequestSchema, type LoginRequest } from '@is488/shared';
-export async function currentUser() {
-  const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+export async function currentUser(signal?: AbortSignal) {
+  const response = await fetch('/api/auth/me', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+  });
   if (response.status === 401) return null;
   if (!response.ok) throw new Error('No se pudo comprobar la sesión.');
   return CurrentUserSchema.parse(await response.json());

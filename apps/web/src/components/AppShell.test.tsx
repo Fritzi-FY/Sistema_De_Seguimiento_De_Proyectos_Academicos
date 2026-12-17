@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import type { HealthResponse, ProjectResponse } from '@is488/shared';
 import { AppShell } from './AppShell.js';
+import * as projectDetailModule from './ProjectDetail.js';
 
 describe('AppShell Component (Frontend SPA Baseline)', () => {
   const dummyProject: ProjectResponse = {
@@ -186,5 +187,107 @@ describe('AppShell Component (Frontend SPA Baseline)', () => {
     // Debe volver a la lista
     expect(screen.queryByTestId('project-detail-view')).not.toBeInTheDocument();
     expect(screen.getByText('Proyecto de Prueba AppShell')).toBeInTheDocument();
+  });
+
+  it('debe iniciar en la vista Inicio (Dashboard) cuando hay usuario autenticado y permitir navegar a Proyectos', async () => {
+    const mockHealth: HealthResponse = {
+      status: 'ok',
+      timestamp: '2026-10-10T12:00:00.000Z',
+      version: '0.1.0',
+    };
+    const mockFetcher = vi.fn().mockResolvedValue(mockHealth);
+
+    render(
+      <AppShell
+        user={{
+          userId: '11111111-1111-4111-8111-111111111111',
+          role: 'teacher',
+          name: 'Docente Demo',
+          email: 'docente@unsch.edu.pe',
+          expiresAt: '2026-12-31T23:59:59.000Z',
+        }}
+        healthFetcher={mockFetcher}
+        projectsFetcher={defaultMockProjectsFetcher}
+        projectCreator={defaultMockProjectCreator}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByText(/Bienvenido\/a, Docente Demo/i)).toBeInTheDocument();
+    expect(mockFetcher).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Proyectos' }));
+    await waitFor(() => {
+      expect(screen.getByText('Gestión de Proyectos Académicos')).toBeInTheDocument();
+    });
+  });
+
+  it('vuelve a la lista desde otra vista y permite abrir nuevamente el detalle', async () => {
+    const detail = vi
+      .spyOn(projectDetailModule, 'ProjectDetail')
+      .mockImplementation(({ project }) => (
+        <div data-testid="project-detail-view">{project.title}</div>
+      ));
+    try {
+      render(
+        <AppShell
+          user={{
+            userId: '11111111-1111-4111-8111-111111111111',
+            role: 'teacher',
+            name: 'Docente Demo',
+            email: 'docente@unsch.edu.pe',
+            expiresAt: '2099-01-01T00:00:00.000Z',
+          }}
+          healthFetcher={vi.fn().mockResolvedValue({
+            status: 'ok',
+            timestamp: '2026-10-10T12:00:00.000Z',
+            version: '0.1.0',
+          })}
+          projectsFetcher={defaultMockProjectsFetcher}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Proyectos' }));
+      fireEvent.click(await screen.findByTestId(`view-project-btn-${dummyProject.id}`));
+      expect(screen.getByTestId('project-detail-view')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Inicio' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Proyectos' }));
+      expect(screen.queryByTestId('project-detail-view')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(`view-project-btn-${dummyProject.id}`));
+      expect(screen.getByTestId('project-detail-view')).toBeInTheDocument();
+      expect(screen.getByTestId('project-detail-view')).toHaveTextContent(dummyProject.title);
+    } finally {
+      detail.mockRestore();
+    }
+  });
+
+  it('reutiliza proyectos y salud en DashboardView sin duplicar consultas ni tarjeta de diagnóstico', async () => {
+    const mockHealth: HealthResponse = {
+      status: 'ok',
+      timestamp: '2026-10-10T12:00:00.000Z',
+      version: '0.1.0',
+    };
+    const healthFetcher = vi.fn().mockResolvedValue(mockHealth);
+    const projectsFetcher = vi.fn().mockResolvedValue([]);
+
+    render(
+      <AppShell
+        user={{
+          userId: '11111111-1111-4111-8111-111111111111',
+          role: 'teacher',
+          name: 'Docente Demo',
+          email: 'docente@unsch.edu.pe',
+          expiresAt: '2026-12-31T23:59:59.000Z',
+        }}
+        healthFetcher={healthFetcher}
+        projectsFetcher={projectsFetcher}
+        projectCreator={defaultMockProjectCreator}
+      />,
+    );
+
+    expect(await screen.findByText(/Backend operativo/i)).toBeInTheDocument();
+    expect(healthFetcher).toHaveBeenCalledTimes(1);
+    expect(projectsFetcher).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Diagnóstico de Disponibilidad Operativa')).not.toBeInTheDocument();
   });
 });
