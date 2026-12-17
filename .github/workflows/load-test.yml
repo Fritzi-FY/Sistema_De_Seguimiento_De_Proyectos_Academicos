@@ -1,0 +1,70 @@
+name: Controlled Load Test (Staging Only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'HTTPS URL of isolated staging environment (never production or Google)'
+        required: true
+        type: string
+      profile:
+        description: 'Load profile: smoke | baseline | target | spike'
+        required: true
+        default: 'smoke'
+        type: choice
+        options:
+          - smoke
+          - baseline
+          - target
+          - spike
+
+permissions:
+  contents: read
+
+jobs:
+  k6-staging-load:
+    name: Controlled k6 Load Test on Staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Grafana k6
+        run: |
+          curl -fsSL https://github.com/grafana/k6/releases/download/v0.55.0/k6-v0.55.0-linux-amd64.tar.gz -o /tmp/k6.tar.gz
+          tar -xzf /tmp/k6.tar.gz -C /tmp
+          sudo mv /tmp/k6-v0.55.0-linux-amd64/k6 /usr/local/bin/k6
+
+      - name: Validate safe non-production target
+        env:
+          TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          if echo "$TARGET_URL" | grep -qiE "(accounts\.google\.com|openrouter\.ai|http://)"; then
+            echo "Forbidden or insecure load target"
+            exit 1
+          fi
+
+      - name: Run k6 script
+        env:
+          BASE_URL: ${{ inputs.target_url }}
+          K6_PROFILE: ${{ inputs.profile }}
+          IS488_ALLOW_LOAD_TARGET: '1'
+          K6_SESSION_COOKIES: ${{ secrets.STAGING_K6_SESSION_COOKIES }}
+          K6_PROJECT_IDS: ${{ secrets.STAGING_K6_PROJECT_IDS }}
+          K6_COLUMN_IDS: ${{ secrets.STAGING_K6_COLUMN_IDS }}
+          K6_TASK_IDS: ${{ secrets.STAGING_K6_TASK_IDS }}
+        run: |
+          mkdir -p evidence/epic-009-load
+          if [ "$K6_PROFILE" = "smoke" ]; then
+            k6 run --summary-export=evidence/epic-009-load/staging-smoke-summary.json tests/load/k6/smoke.js
+          else
+            k6 run --summary-export=evidence/epic-009-load/staging-${K6_PROFILE}-summary.json tests/load/k6/api-load.js
+          fi
+
+      - name: Upload k6 metrics artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-staging-metrics-${{ inputs.profile }}
+          path: evidence/epic-009-load/

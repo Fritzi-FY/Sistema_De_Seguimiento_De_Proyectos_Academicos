@@ -1,0 +1,36 @@
+flowchart TB
+    subgraph Inbound["Adaptadores de Entrada (HTTP / Auth / OpenAPI)"]
+        SessionWorker["sessionFetch (session-worker.ts)<br/>Origin Check + Rechazo X-Dev-*"]
+        HonoApp["Hono Router (app.ts)<br/>Cache Policy + Error Sanitizer"]
+        Routes["Rutas REST<br/>projects, members, board, tasks,<br/>task-activity, reviews, notifications, ai, health"]
+        OpenAPISpec["OpenAPI 3.1 + Zod Validation"]
+    end
+
+    subgraph Application["Capa de Aplicación (Casos de Uso)"]
+        UCProjects["CreateProject / ListProjects / GetProject"]
+        UCKanban["CreateTask / UpdateTask / MoveTask / DeleteColumn"]
+        UCReviews["RequestReview / RespondReview / ResubmitReview"]
+        UCNotif["PersistReviewNotification / ListStudentNotifications"]
+        UCAI["GenerateProjectAISummaryUseCase"]
+    end
+
+    subgraph Domain["@is488/shared (Dominio y Puertos)"]
+        Contracts["Contratos Zod + Invariantes<br/>normalizeTaskActivityCorrelation"]
+        Ports["Puertos Driven<br/>ProjectRepositoryPort (findByIds)<br/>TaskCreation/Move/ListPort<br/>ReviewRepositoryPort / AIProviderPort / AIQuotaPort"]
+    end
+
+    subgraph Outbound["Adaptadores de Salida (PostgreSQL / IA / Auth)"]
+        BetterAuth["BetterAuthSessionAdapter<br/>Cookies HttpOnly + auth_rate_limit"]
+        PGStore["KanbanSqlStore + Repositories<br/>SqlSession (Transacciones + Locks)"]
+        PGQuota["PostgresqlAIQuotaAdapter<br/>pg_advisory_xact_lock + ventana 10m"]
+        ORAdapter["OpenRouterAIAdapter / FakeAIProvider"]
+    end
+
+    SessionWorker --> BetterAuth
+    SessionWorker --> HonoApp
+    HonoApp --> Routes
+    Routes --> OpenAPISpec
+    Routes --> Application
+    Application --> Domain
+    Outbound -.->|Implementa| Ports
+    Application -->|Depende solo de| Ports

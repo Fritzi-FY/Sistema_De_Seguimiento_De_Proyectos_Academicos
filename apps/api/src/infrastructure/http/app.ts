@@ -211,6 +211,32 @@ export function createApp(options: AppOptions = {}) {
     new PostgresqlTeacherProjectScopeAdapter(),
   );
   const app = new Hono();
+  app.use('/api/*', async (c, next) => {
+    const isPublicEndpoint = c.req.path === '/api/health' || c.req.path === '/api/openapi.json';
+    if (!isPublicEndpoint) {
+      c.header('Vary', 'Cookie');
+    }
+    await next();
+    if (!isPublicEndpoint && c.res) {
+      const headers = new Headers(c.res.headers);
+      let changed = false;
+      if (!headers.has('Vary')) {
+        headers.set('Vary', 'Cookie');
+        changed = true;
+      }
+      if (!headers.has('Cache-Control')) {
+        headers.set('Cache-Control', 'private, no-store');
+        changed = true;
+      }
+      if (changed) {
+        c.res = new Response(c.res.body, {
+          status: c.res.status,
+          statusText: c.res.statusText,
+          headers,
+        });
+      }
+    }
+  });
   const reviewRepository = selectPort<ReviewRepositoryPort>(
     memoryReviews,
     new PostgresqlReviewRepository(),
@@ -423,6 +449,7 @@ export function createApp(options: AppOptions = {}) {
   );
 
   app.get('/api/openapi.json', (c) => {
+    c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return c.json(openApiSpec, 200);
   });
 

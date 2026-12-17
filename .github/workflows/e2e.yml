@@ -1,0 +1,56 @@
+name: E2E Critical Flows
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-playwright:
+    name: Consolidated Playwright E2E (PostgreSQL 18 + Workerd/SessionFetch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: postgres:18
+    env:
+      NODE_ENV: development
+      IS488_PG_BIN: /usr/lib/postgresql/18/bin
+      IS488_SQL_ADMIN_USER: is488_e2e_admin
+    steps:
+      - name: Install system prerequisites (git, curl, openssl, chromium dependencies)
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl openssl xz-utils
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium for CI E2E
+        run: npx playwright@1.62.1 install --with-deps chromium
+
+      - name: Build shared and frontend artifacts
+        run: npm run build -w @is488/shared && npm run build -w @is488/web
+
+      - name: Run consolidated E2E critical flows
+        env:
+          IS488_PLAYWRIGHT_MODULE: node_modules/playwright/index.mjs
+        run: |
+          npm install --no-save playwright@1.62.1
+          node tests/e2e/critical-flows.e2e.mjs
+
+      - name: Upload E2E evidence and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: epic-009-e2e-evidence
+          path: evidence/epic-009-e2e/

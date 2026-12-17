@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    actor S as Estudiante
+    actor T as Docente Asignado
+    participant API as Hono Reviews & Notifications API
+    participant PG as PostgreSQL (0006 + 0007)
+
+    S->>API: POST /api/projects/:pid/reviews (solo URL evidencia, ADR-006)
+    API->>PG: Valida membresía activa -> INSERT teacher_review_requests (PENDING)
+    PG-->>API: 201 Created
+
+    T->>API: POST /api/projects/:pid/reviews/:rid/response (APPROVED)
+    API->>PG: Valida teacher_project_assignments -> INSERT teacher_review_actions
+    API->>PG: Best-effort: PersistReviewNotificationUseCase -> INSERT internal_notifications (ON CONFLICT DO NOTHING)
+    API-->>T: 200 Review actualizada
+
+    S->>API: GET /api/review-notifications?limit=20&cursor=...
+    API->>PG: Filtra recipient_user_id + membresía activa + cursor (created_at, id) con microsegundos
+    PG-->>API: items + nextCursor opaco base64
+    API-->>S: 200 JSON (Cache-Control: no-store, Vary: Cookie)

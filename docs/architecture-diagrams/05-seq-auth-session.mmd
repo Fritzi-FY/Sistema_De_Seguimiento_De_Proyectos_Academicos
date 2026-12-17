@@ -1,0 +1,27 @@
+sequenceDiagram
+    autonumber
+    actor U as Estudiante / Docente
+    participant SPA as React SPA (SessionGate)
+    participant SW as sessionFetch (Worker)
+    participant BA as BetterAuthSessionAdapter
+    participant PG as PostgreSQL (auth_*)
+
+    U->>SPA: Ingresa email y contraseña
+    SPA->>SW: POST /api/auth/sign-in/email (Origin exacto)
+    SW->>SW: Verifica HTTPS + Origin + tamaño <= 8 KiB
+    SW->>BA: login(email, password)
+    BA->>PG: Verifica emailVerified + auth_role_grants(active=true)
+    PG-->>BA: Usuario verificado + rol autoritativo (student/teacher)
+    BA->>PG: Inserta auth_session (max 28800s, sin refresh)
+    BA-->>SW: Set-Cookie HttpOnly + Secure + SameSite=Lax + Cache-Control private, no-store
+    SW-->>SPA: 200 { success: true }
+
+    Note over SPA,PG: Siguiente petición privada con intento de header forjado
+    SPA->>SW: GET /api/projects (Cookie + X-Dev-User-Role admin)
+    SW-->>SPA: 401 Unauthorized (rechazo inmediato de X-Dev-*)
+
+    SPA->>SW: GET /api/projects (Cookie válida)
+    SW->>BA: current(headers) verifica sesión y rol en DB
+    SW->>PG: ListProjectsUseCase (findByUser + findByIds)
+    PG-->>SW: Proyectos autorizados
+    SW-->>SPA: 200 JSON (Cache-Control no-store y Vary Cookie)
