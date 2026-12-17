@@ -8,6 +8,9 @@ vi.mock('../services/identity.service.js', () => ({
   logout: vi.fn(),
   requestVerification: vi.fn(),
   confirmVerification: vi.fn(),
+  startGoogleLogin: vi.fn(),
+  reauthenticateForGoogleLink: vi.fn(),
+  startGoogleLink: vi.fn(),
 }));
 vi.mock('./AppShell.js', () => ({
   AppShell: ({ user }: { user: { userId: string } }) => <main>Private {user.userId}</main>,
@@ -80,4 +83,88 @@ describe('session gate', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo comprobar');
     expect(screen.queryByText(/Private/)).not.toBeInTheDocument();
   });
+  it('shows institutional Google login button and handles unavailable provider cleanly', async () => {
+    vi.mocked(identity.currentUser).mockResolvedValue(null);
+    vi.mocked(identity.startGoogleLogin).mockRejectedValue(
+      new Error('El acceso con Google institucional no está disponible en este momento.'),
+    );
+    render(<SessionGate />);
+    const googleBtn = await screen.findByTestId('google-login');
+    expect(googleBtn).toHaveTextContent('Continuar con Google institucional');
+    fireEvent.click(googleBtn);
+    expect(await screen.findByRole('alert')).toHaveTextContent('no está disponible');
+  });
+  it('supports profile Google linking via password reauthentication without altering session', async () => {
+    vi.mocked(identity.currentUser).mockResolvedValue(user);
+    vi.mocked(identity.reauthenticateForGoogleLink).mockRejectedValue(
+      new Error('No se pudo verificar la contraseña actual.'),
+    );
+    render(<SessionGate />);
+    fireEvent.click(await screen.findByTestId('open-google-link'));
+    const input = screen.getByLabelText(/Confirma tu contraseña actual/i);
+    fireEvent.change(input, { target: { value: 'wrong-password' } });
+    fireEvent.click(screen.getByRole('button', { name: /Verificar y continuar con Google/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo verificar la contraseña actual.',
+    );
+    expect(identity.reauthenticateForGoogleLink).toHaveBeenCalledWith('wrong-password');
+    expect(identity.startGoogleLink).not.toHaveBeenCalled();
+  });
+  it('preserves login credentials across focus, blur, visibilitychange and background session checks', async () => {
+    vi.mocked(identity.currentUser).mockResolvedValue(null);
+    render(<SessionGate />);
+    const emailInput = (await screen.findByLabelText(/Correo/i)) as HTMLInputElement;
+    const passwordInput = screen.getByLabelText(/Contraseña/i) as HTMLInputElement;
+    fireEvent.change(emailInput, { target: { value: 'student@unsch.edu.pe' } });
+    fireEvent.change(passwordInput, { target: { value: 'SecretPass123!' } });
+
+    await act(async () => {
+      window.dispatchEvent(new Event('blur'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    expect((screen.getByLabelText(/Correo/i) as HTMLInputElement).value).toBe(
+      'student@unsch.edu.pe',
+    );
+    expect((screen.getByLabelText(/Contraseña/i) as HTMLInputElement).value).toBe('SecretPass123!');
+    expect(screen.queryByText(/Comprobando sesión/)).not.toBeInTheDocument();
+  });
+  it('preserves D08 reauthentication password across window focus checks while keeping session intact', async () => {
+    vi.mocked(identity.currentUser).mockResolvedValue(user);
+    render(<SessionGate />);
+    fireEvent.click(await screen.findByTestId('open-google-link'));
+    const reauthInput = screen.getByLabelText(/Confirma tu contraseña actual/i) as HTMLInputElement;
+    fireEvent.change(reauthInput, { target: { value: 'MyCurrentPass123!' } });
+
+    await act(async () => {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    expect(
+      (screen.getByLabelText(/Confirma tu contraseña actual/i) as HTMLInputElement).value,
+    ).toBe('MyCurrentPass123!');
+    expect(screen.getByText(/Private/)).toBeVisible();
+  });
+  it.each([
+    ['institutional_access_denied', 'No fue posible iniciar sesión con esa cuenta institucional'],
+    ['oauth_state_invalid', 'expiró o ya fue utilizada'],
+    ['auth_unavailable', 'no está disponible en este momento'],
+    ['oauth_cancelled', 'Se canceló el inicio de sesión con Google'],
+    ['unexpected_code', 'No se pudo completar el acceso institucional'],
+  ])(
+    'renders safe Spanish message for closed auth_error=%s and clears URL without JSON (G14)',
+    async (code, expectedText) => {
+      window.history.replaceState(null, '', `/?auth_error=${code}`);
+      vi.mocked(identity.currentUser).mockResolvedValue(null);
+      render(<SessionGate />);
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(expectedText);
+      expect(alert.textContent).not.toMatch(/trace|correlationId|errorName|sqlState|\{/i);
+      expect(window.location.search).toBe('');
+      expect(screen.getByTestId('google-login')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
+    },
+  );
 });
