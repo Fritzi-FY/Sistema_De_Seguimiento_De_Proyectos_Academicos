@@ -1,0 +1,69 @@
+{
+  "at": "2026-12-17T03:56:05.408Z",
+  "environment": "local_loopback_ephemeral_postgresql_18 + sessionFetch + Better Auth (NOT remote staging/Hyperdrive)",
+  "externalProvidersContacted": false,
+  "googleLoadTested": false,
+  "openRouterLoadTested": false,
+  "runs": [
+    {
+      "profile": "smoke",
+      "exitCode": 0,
+      "thresholdsPassed": true,
+      "fastLocalDuration": true,
+      "summaryFile": "evidence/epic-009-load/local-smoke-summary.json",
+      "httpReqs": 294,
+      "httpReqFailedRate": 0,
+      "httpReqDurationP95Ms": 2.066135,
+      "readP95Ms": null,
+      "publicP95Ms": 2.066135,
+      "writeP95Ms": null,
+      "checksPassed": 588,
+      "checksFailed": 0
+    },
+    {
+      "profile": "baseline",
+      "exitCode": 0,
+      "thresholdsPassed": true,
+      "fastLocalDuration": true,
+      "summaryFile": "evidence/epic-009-load/local-baseline-summary.json",
+      "httpReqs": 1096,
+      "httpReqFailedRate": 0,
+      "httpReqDurationP95Ms": 378.63147499999997,
+      "readP95Ms": 391.0935099999999,
+      "publicP95Ms": 16.52998999999998,
+      "writeP95Ms": 416.3656649999999,
+      "checksPassed": 1898,
+      "checksFailed": 0
+    },
+    {
+      "profile": "target",
+      "exitCode": 99,
+      "thresholdsPassed": false,
+      "fastLocalDuration": true,
+      "summaryFile": "evidence/epic-009-load/local-target-summary.json",
+      "httpReqs": 2253,
+      "httpReqFailedRate": 0,
+      "httpReqDurationP95Ms": 1786.4537,
+      "readP95Ms": 1811.5032649999996,
+      "publicP95Ms": 60.81396,
+      "writeP95Ms": 1892.7047399999992,
+      "checksPassed": 3890,
+      "checksFailed": 0
+    },
+    {
+      "profile": "spike",
+      "exitCode": 99,
+      "thresholdsPassed": false,
+      "fastLocalDuration": true,
+      "summaryFile": "evidence/epic-009-load/local-spike-summary.json",
+      "httpReqs": 1908,
+      "httpReqFailedRate": 0,
+      "httpReqDurationP95Ms": 1803.3308749999997,
+      "readP95Ms": 1772.120725,
+      "publicP95Ms": 56.6503,
+      "writeP95Ms": 2106.0622,
+      "checksPassed": 3266,
+      "checksFailed": 0
+    }
+  ]
+}

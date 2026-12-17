@@ -1,0 +1,30 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "is488-api-qa",
+  "main": "src/index.ts",
+  "compatibility_date": "2024-09-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+  },
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+  },
+  "vars": {
+    "NODE_ENV": "production",
+    "AUTH_MODE": "session",
+    "AUTH_RELEASE_STAGE": "qa",
+    "AUTH_GOOGLE_ENABLED": "true",
+    "AUTH_ORIGIN": "https://is488-api-qa.fritz-flores-27.workers.dev",
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "aaad2bdfdec34276ba08b644527b1bee",
+    },
+  ],
+}

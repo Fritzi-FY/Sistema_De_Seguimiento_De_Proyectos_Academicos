@@ -1,0 +1,67 @@
+[
+  {
+    "version": 1,
+    "name": "0001_initial.sql",
+    "sha256": "1852946f821abca21f5dba6b5fd57568e167a54bf540adaf5aa45f7feec6a166"
+  },
+  {
+    "version": 2,
+    "name": "0002_teacher_project_assignments.sql",
+    "sha256": "4e441b4b093cca87ca7f50ff3d82439e511cb02991bc4f1bc1287d8c956a13fb"
+  },
+  {
+    "version": 3,
+    "name": "0003_kanban_persistence.sql",
+    "sha256": "1cf10aa0f370a82a2864ab8001a03b5f90f9b6a2f7a5b11dcdc6c1cb922d0b85"
+  },
+  {
+    "version": 4,
+    "name": "0004_kanban_assignee_positions.sql",
+    "sha256": "915bf68ed69e54e0fb86704e1a680b2947a897e2111d9bfe51c84275ab4db059"
+  },
+  {
+    "version": 5,
+    "name": "0005_identity_access.sql",
+    "sha256": "848e8cbcfd23dcb4be72bf0906ee6dcd3e58d20747b7c20c6528c6df76256985"
+  },
+  {
+    "version": 6,
+    "name": "0006_collaboration_reviews.sql",
+    "sha256": "8fcc1d9fce4289b72f21bb8fcfdd40548f3ca71530a5ab93ca66b0b1a26cb77f"
+  },
+  {
+    "version": 7,
+    "name": "0007_internal_review_notifications.sql",
+    "sha256": "9961626c0b38c2c4c270848130e2c12eab083ca74271cce43fdf16ad744cd7e3"
+  },
+  {
+    "version": 8,
+    "name": "0008_task_activity_correlation.sql",
+    "sha256": "c26f795069e76c999a590305142db9f09143eb10689da074b97a9d97b22123fc"
+  },
+  {
+    "version": 9,
+    "name": "0009_ai_analysis_quota.sql",
+    "sha256": "1a3c099041e5b3e11c339471bcc9c1768c2526a460fb11668ee6eb530ba11910"
+  },
+  {
+    "version": 10,
+    "name": "0010_oauth_state_identifier.sql",
+    "sha256": "a314ed78b94e77039913d5d67c09b837d6ad632e0b1a9020ed40447e30acdd76"
+  },
+  {
+    "version": 11,
+    "name": "0011_federated_identity_uniqueness.sql",
+    "sha256": "5aec033d1cddd3862aa2f894f98b21f662911fd3dfd0e83b7556b52739a3a2fb"
+  },
+  {
+    "version": 12,
+    "name": "0012_link_intents.sql",
+    "sha256": "31d116a9e434225e9c88cba875bc12b578aa722e7be336775ebfeb8f89ddc058"
+  },
+  {
+    "version": 13,
+    "name": "0013_google_activation_authorizations.sql",
+    "sha256": "7dda127f8883feeabeadc2d54b559c195d407a8e48698bc429eafb1368739592"
+  }
+]

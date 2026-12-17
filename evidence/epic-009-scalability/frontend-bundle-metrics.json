@@ -1,0 +1,52 @@
+{
+  "at": "2026-12-17T03:17:39Z",
+  "command": "npm run build",
+  "apiBundle": {
+    "tool": "wrangler build (dry-run)",
+    "totalUploadKiB": 3142.73,
+    "gzipKiB": 524.27
+  },
+  "webBundle": {
+    "tool": "vite build v5.4.21",
+    "modulesTransformed": 1733,
+    "headersFilePresent": true,
+    "assets": [
+      {
+        "file": "dist/index.html",
+        "sizeBytes": 940,
+        "gzipBytes": 480,
+        "cachePolicy": "no-cache, must-revalidate"
+      },
+      {
+        "file": "dist/assets/index-BxX3pFqA.css",
+        "sizeBytes": 26355,
+        "gzipBytes": 5380,
+        "cachePolicy": "public, max-age=31536000, immutable"
+      },
+      {
+        "file": "dist/assets/vendor-icons-Q1Vp8KIX.js",
+        "sizeBytes": 12348,
+        "gzipBytes": 2710,
+        "cachePolicy": "public, max-age=31536000, immutable"
+      },
+      {
+        "file": "dist/assets/vendor-dnd-DnsFC6jh.js",
+        "sizeBytes": 50163,
+        "gzipBytes": 16630,
+        "cachePolicy": "public, max-age=31536000, immutable"
+      },
+      {
+        "file": "dist/assets/vendor-react-ebxS2RN4.js",
+        "sizeBytes": 141833,
+        "gzipBytes": 45440,
+        "cachePolicy": "public, max-age=31536000, immutable"
+      },
+      {
+        "file": "dist/assets/index-Z2cmAkAK.js",
+        "sizeBytes": 228750,
+        "gzipBytes": 57300,
+        "cachePolicy": "public, max-age=31536000, immutable"
+      }
+    ]
+  }
+}

@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+
+    /* Superficies y fondos */
+    --bg-canvas: 220 33% 98%;
+    --bg-surface: 0 0% 100%;
+    --bg-surface-elevated: 220 27% 96%;
+    --bg-surface-subtle: 220 25% 93%;
+
+    /* Textos */
+    --text-primary: 222 47% 11%;
+    --text-secondary: 215 20% 35%;
+    --text-muted: 215 16% 47%;
+
+    /* Bordes y foco */
+    --border-subtle: 214 32% 91%;
+    --border-strong: 214 25% 78%;
+    --ring: 234 73% 50%;
+
+    /* Paleta principal índigo/azul profundo + acentos violeta y turquesa */
+    --primary: 234 73% 50%;
+    --primary-foreground: 0 0% 100%;
+    --accent-violet: 262 72% 54%;
+    --accent-violet-foreground: 0 0% 100%;
+    --accent-teal: 174 75% 33%;
+    --accent-teal-foreground: 0 0% 100%;
+
+    /* Estados semánticos */
+    --status-success: 152 69% 31%;
+    --status-success-bg: 152 65% 95%;
+    --status-warning: 38 92% 40%;
+    --status-warning-bg: 38 92% 95%;
+    --status-danger: 350 78% 48%;
+    --status-danger-bg: 350 80% 96%;
+    --status-danger-foreground: 0 0% 100%;
+    --status-info: 217 85% 48%;
+    --status-info-bg: 217 85% 96%;
+
+    /* Alias de compatibilidad */
+    --background: var(--bg-canvas);
+    --foreground: var(--text-primary);
+    --card: var(--bg-surface);
+    --card-foreground: var(--text-primary);
+    --muted: var(--bg-surface-elevated);
+    --muted-foreground: var(--text-muted);
+    --accent: var(--bg-surface-subtle);
+    --accent-foreground: var(--text-primary);
+    --border: var(--border-subtle);
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    /* Superficies y fondos (jerarquía por elevación, sin inversión) */
+    --bg-canvas: 224 44% 7%;
+    --bg-surface: 223 36% 11%;
+    --bg-surface-elevated: 222 30% 15%;
+    --bg-surface-subtle: 222 26% 20%;
+
+    /* Textos */
+    --text-primary: 213 31% 94%;
+    --text-secondary: 215 20% 72%;
+    --text-muted: 215 16% 58%;
+
+    /* Bordes y foco */
+    --border-subtle: 222 24% 21%;
+    --border-strong: 222 22% 34%;
+    --ring: 234 85% 66%;
+
+    /* Paleta principal índigo/azul profundo + acentos violeta y turquesa */
+    --primary: 234 85% 66%;
+    --primary-foreground: 224 44% 7%;
+    --accent-violet: 263 82% 70%;
+    --accent-violet-foreground: 224 44% 7%;
+    --accent-teal: 173 70% 50%;
+    --accent-teal-foreground: 224 44% 7%;
+
+    /* Estados semánticos */
+    --status-success: 152 60% 54%;
+    --status-success-bg: 152 45% 15%;
+    --status-warning: 38 92% 60%;
+    --status-warning-bg: 38 50% 16%;
+    --status-danger: 350 85% 65%;
+    --status-danger-bg: 350 50% 17%;
+    --status-danger-foreground: 224 44% 7%;
+    --status-info: 217 90% 66%;
+    --status-info-bg: 217 50% 17%;
+
+    /* Alias de compatibilidad */
+    --background: var(--bg-canvas);
+    --foreground: var(--text-primary);
+    --card: var(--bg-surface);
+    --card-foreground: var(--text-primary);
+    --muted: var(--bg-surface-elevated);
+    --muted-foreground: var(--text-muted);
+    --accent: var(--bg-surface-subtle);
+    --accent-foreground: var(--text-primary);
+    --border: var(--border-subtle);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: hsl(var(--bg-canvas));
+    color: hsl(var(--text-primary));
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
+    font-family:
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      Oxygen,
+      Ubuntu,
+      Cantarell,
+      sans-serif;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body {
+      transition: none;
+    }
+  }
+}

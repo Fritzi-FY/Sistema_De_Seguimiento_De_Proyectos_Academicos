@@ -1,0 +1,30 @@
+sequenceDiagram
+    autonumber
+    actor U as Estudiante / Docente Asignado
+    participant API as ai-assistant.route.ts
+    participant UC as GenerateProjectAISummaryUseCase
+    participant Quota as PostgresqlAIQuotaAdapter (0009)
+    participant AI as AIProviderPort (OpenRouterAIAdapter)
+
+    U->>API: POST /api/projects/:pid/ai/analysis
+    API->>UC: execute(projectId, userId, focus)
+    UC->>UC: Verifica membresía activa o asignación docente
+    UC->>Quota: checkAndAcquire(userId, projectId)
+    Quota->>Quota: pg_advisory_xact_lock + máx 1 in_flight + máx 5 en 10m
+    alt Cuota agotada o concurrencia activa
+        Quota-->>UC: allowed=false
+        UC-->>API: 429 Too Many Requests (Retry-After)
+    else Cuota concedida
+        UC->>UC: Prioriza <=50 tareas, excluye >7d, trunca <=10k chars (sin secretos)
+        UC->>AI: generateCompletion(systemPrompt, userPrompt, AbortController 8s)
+        alt OPENROUTER_API_KEY ausente o falla externa
+            AI-->>UC: AIProviderUnavailableError
+            UC->>Quota: release('error')
+            UC-->>API: 503 Service Unavailable (Kanban sigue 100% operativo)
+        else Respuesta JSON válida
+            AI-->>UC: progressSummary, riskSignals, nextSteps
+            UC->>UC: Valida AIModelPayloadSchema + inyecta disclaimer no vinculante
+            UC->>Quota: release('success')
+            UC-->>API: 200 JSON (Cache-Control: no-store)
+        end
+    end
