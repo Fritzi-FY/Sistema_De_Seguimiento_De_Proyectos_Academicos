@@ -124,10 +124,46 @@ try {
 
   const startRes = spawnSync(
     pgctl,
-    ['start', '-D', dataDir, '-l', logFile, '-o', `-h 127.0.0.1 -p ${pgPort}`, '-w', '-t', '20'],
+    [
+      'start',
+      '-D',
+      dataDir,
+      '-l',
+      logFile,
+      '-o',
+      `-h 127.0.0.1 -p ${pgPort} -k ${JSON.stringify(tempRoot)}`,
+      '-w',
+      '-t',
+      '20',
+    ],
     { windowsHide: true, encoding: 'utf8', timeout: 30000 },
   );
-  assert.equal(startRes.status, 0, `pg_ctl start failed: ${startRes.stderr}`);
+  if (startRes.status !== 0) {
+    const rawPostgresLog = existsSync(logFile) ? readFileSync(logFile, 'utf8') : '';
+    const logWasTruncated = rawPostgresLog.length > 20000;
+    const postgresLog = rawPostgresLog
+      .slice(-20000)
+      .replace(/(postgres(?:ql)?:\/\/[^:\s/@]+:)[^@\s]+@/gi, '$1[REDACTED]@')
+      .replace(/((?:AUTH_SECRET|OPENROUTER_API_KEY|DATABASE_URL)\s*[=:]\s*)\S+/gi, '$1[REDACTED]');
+    const diagnosticFile = join(evidenceDir, `postgres-startup-${randomUUID()}.log`);
+    if (postgresLog) {
+      writeFileSync(
+        diagnosticFile,
+        `${logWasTruncated ? '[Earlier PostgreSQL log output truncated]\n' : ''}${postgresLog}`,
+      );
+    }
+    assert.equal(
+      startRes.status,
+      0,
+      [
+        `pg_ctl start failed: ${startRes.stderr || '(no stderr)'}`,
+        postgresLog ? `PostgreSQL server log:\n${postgresLog}` : 'PostgreSQL server log was not created.',
+        postgresLog ? `Server log evidence: ${diagnosticFile}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
+  }
   pgStarted = true;
 
   admin = new Client({
