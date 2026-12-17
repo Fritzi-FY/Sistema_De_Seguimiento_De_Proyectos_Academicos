@@ -36,6 +36,8 @@ export class PostgresqlBoardRepository implements BoardRepositoryPort {
     });
   }
   async findOrCreateDefaultBoard(projectId: string) {
+    const existing = await this.findByProjectId(projectId);
+    if (existing) return existing;
     return this.store.mutate(projectId, undefined, [], (storage) =>
       new InMemoryBoardRepository(storage).findOrCreateDefaultBoard(projectId),
     );

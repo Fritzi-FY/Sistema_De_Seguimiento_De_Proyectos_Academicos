@@ -3,6 +3,7 @@ import {
   LoginRequestSchema,
   VerificationRequestSchema,
   VerificationConfirmSchema,
+  normalizeTaskActivityCorrelation,
   type IdentitySessionPort,
   type IdentityMailPort,
 } from '@is488/shared';
@@ -364,17 +365,32 @@ export async function authRoute(
 
 export async function sessionFetch(request: Request, env: SessionEnvironment): Promise<Response> {
   const url = new URL(request.url);
+  const correlationId =
+    normalizeTaskActivityCorrelation(request.headers.get('X-Correlation-ID')).correlationId ??
+    crypto.randomUUID();
+  const withCorrelation = (response: Response) => {
+    if (response.headers.has('x-correlation-id')) return response;
+    const headers = new Headers(response.headers);
+    headers.set('x-correlation-id', correlationId);
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  };
   if (
     env.AUTH_MODE === 'dev' &&
     env.NODE_ENV === 'development' &&
     ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   )
-    return createApp({ nodeEnv: 'development', persistenceFromEnvironment: true }).fetch(
-      request,
-      env,
+    return withCorrelation(
+      await createApp({ nodeEnv: 'development', persistenceFromEnvironment: true }).fetch(
+        request,
+        env,
+      ),
     );
   if (env.AUTH_MODE && env.AUTH_MODE !== 'session')
-    return json({ error: 'Authentication configuration required' }, 503);
+    return withCorrelation(json({ error: 'Authentication configuration required' }, 503));
   const origin = env.AUTH_ORIGIN;
   if (
     !origin ||
@@ -382,8 +398,8 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
     !env.AUTH_SECRET ||
     env.AUTH_SECRET.length < 32
   )
-    return json({ error: 'Authentication configuration required' }, 503);
-  if (url.origin !== origin) return json({ error: 'Origin rejected' }, 403);
+    return withCorrelation(json({ error: 'Authentication configuration required' }, 503));
+  if (url.origin !== origin) return withCorrelation(json({ error: 'Origin rejected' }, 403));
   const api = url.pathname.startsWith('/api/');
   if (!api && !url.pathname.startsWith('/app'))
     return env.ASSETS ? env.ASSETS.fetch(request) : json({ error: 'Not Found' }, 404);
@@ -392,9 +408,13 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
       (key) => key.toLowerCase().startsWith('x-dev-') || key.toLowerCase().startsWith('cf-access-'),
     )
   )
-    return json({ error: 'Unauthorized' }, 401);
+    return withCorrelation(json({ error: 'Unauthorized' }, 401));
+  if (url.pathname === '/api/health' || url.pathname === '/api/openapi.json') {
+    const publicApp = createApp({ nodeEnv: env.NODE_ENV, persistence: { mode: 'memory' } });
+    return withCorrelation(await publicApp.fetch(request));
+  }
   if (!['GET', 'HEAD'].includes(request.method) && request.headers.get('origin') !== origin)
-    return json({ error: 'Origin rejected' }, 403);
+    return withCorrelation(json({ error: 'Origin rejected' }, 403));
   let connection: ClientConfig;
   if (env.HYPERDRIVE?.connectionString)
     connection = { connectionString: env.HYPERDRIVE.connectionString };
@@ -404,9 +424,12 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
       !env.DATABASE_URL ||
       !['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.DATABASE_URL).hostname)
     )
-      return json({ error: 'SQL configuration required' }, 503);
+      return withCorrelation(json({ error: 'SQL configuration required' }, 503));
     connection = { connectionString: env.DATABASE_URL };
   }
+  const isAuthRoute = url.pathname.startsWith('/api/auth/');
+  const needsAuthSchema =
+    isAuthRoute && !['/api/auth/me', '/api/auth/sign-out'].includes(url.pathname);
   const oauthTracePath = [
     '/api/auth/callback/google',
     '/api/auth/sign-in/social',
@@ -416,10 +439,22 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
   const diag = oauthTracePath ? createOAuthDiagnostics() : undefined;
   const pool = new Pool({
     ...connection,
-    max: 2,
+    max: needsAuthSchema ? 2 : 1,
     connectionTimeoutMillis: 3000,
     query_timeout: 5000,
   });
+  let poolClosed = false;
+  const closePool = async () => {
+    if (poolClosed) return;
+    poolClosed = true;
+    try {
+      await pool.end();
+    } catch {
+      console.error(
+        JSON.stringify({ stage: 'identity-close', correlationId, outcome: 'unconfirmed' }),
+      );
+    }
+  };
   try {
     const mail: IdentityMailPort = {
       async sendVerification(email, link) {
@@ -433,21 +468,24 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
     };
     let linkingSchemaReady = false;
     let activationSchemaReady = false;
-    try {
-      const schema = await pool.query<{ linkingReady: boolean; activationReady: boolean }>(`SELECT
-        (EXISTS (SELECT 1 FROM pg_catalog.pg_attribute
-          WHERE attrelid = pg_catalog.to_regclass('public.auth_session')
-            AND attname = 'auth_method' AND atttypid = 'text'::regtype AND NOT attisdropped)
-        AND pg_catalog.to_regclass('public.auth_link_intents') IS NOT NULL) AS "linkingReady",
-        pg_catalog.to_regclass('public.auth_activation_authorizations') IS NOT NULL AS "activationReady"`);
-      linkingSchemaReady = schema.rows.length === 1 && schema.rows[0]?.linkingReady === true;
-      activationSchemaReady = schema.rows.length === 1 && schema.rows[0]?.activationReady === true;
-    } catch (error) {
-      diag?.emit('OAUTH_CONFIG', 'error', {
-        reason: 'linking_schema_probe_failed',
-        ...safeErrorInfo(error),
-      });
-      // A failed optional schema probe leaves linking/activation unavailable, without blocking password access.
+    if (needsAuthSchema) {
+      try {
+        const schema = await pool.query<{ linkingReady: boolean; activationReady: boolean }>(`SELECT
+          (EXISTS (SELECT 1 FROM pg_catalog.pg_attribute
+            WHERE attrelid = pg_catalog.to_regclass('public.auth_session')
+              AND attname = 'auth_method' AND atttypid = 'text'::regtype AND NOT attisdropped)
+          AND pg_catalog.to_regclass('public.auth_link_intents') IS NOT NULL) AS "linkingReady",
+          pg_catalog.to_regclass('public.auth_activation_authorizations') IS NOT NULL AS "activationReady"`);
+        linkingSchemaReady = schema.rows.length === 1 && schema.rows[0]?.linkingReady === true;
+        activationSchemaReady =
+          schema.rows.length === 1 && schema.rows[0]?.activationReady === true;
+      } catch (error) {
+        diag?.emit('OAUTH_CONFIG', 'error', {
+          reason: 'linking_schema_probe_failed',
+          ...safeErrorInfo(error),
+        });
+        // A failed optional schema probe leaves linking/activation unavailable, without blocking password access.
+      }
     }
     const identity = new BetterAuthSessionAdapter(pool, {
       origin,
@@ -455,9 +493,10 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
       mail,
       linkingSchemaReady,
       activationSchemaReady,
+      validateSchema: needsAuthSchema,
     });
-    await identity.ready();
-    if (url.pathname.startsWith('/api/auth/')) {
+    await identity.ready({ checkSchema: needsAuthSchema });
+    if (isAuthRoute) {
       const releaseApproved = isGoogleReleaseApprovedForEnv(env, origin);
       const googleEnabled = env.AUTH_GOOGLE_ENABLED === 'true';
       const hasClientId = Boolean(env.GOOGLE_CLIENT_ID);
@@ -483,27 +522,34 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
         releaseApproved && googleEnabled && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
           ? identity.googleLinkRoutes(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, diag)
           : undefined;
-      return await authRoute(request, identity, google, linking, diag);
+      return withCorrelation(await authRoute(request, identity, google, linking, diag));
     }
     const user = await identity.current(request.headers);
+    // Release the auth pool immediately before product persistence opens its request-scoped SqlSession.
+    await closePool();
     if (!user)
-      return api ? json({ error: 'Unauthorized' }, 401) : Response.redirect(origin + '/', 303);
+      return withCorrelation(
+        api ? json({ error: 'Unauthorized' }, 401) : Response.redirect(origin + '/', 303),
+      );
     if (!api) {
-      if (!env.ASSETS) return json({ error: 'Not Found' }, 404);
+      if (!env.ASSETS) return withCorrelation(json({ error: 'Not Found' }, 404));
       const asset = await env.ASSETS.fetch(new Request(origin + '/'));
       const headers = new Headers(asset.headers);
       headers.set('cache-control', 'private, no-store');
+      headers.set('x-correlation-id', correlationId);
       return new Response(asset.body, { status: asset.status, headers });
     }
-    return await createApp({
-      nodeEnv: env.NODE_ENV,
-      persistence: { mode: 'postgres', connection },
-      authentication: async (c, next) => {
-        c.set('user', user);
-        c.header('cache-control', 'private, no-store');
-        await next();
-      },
-    }).fetch(request);
+    return withCorrelation(
+      await createApp({
+        nodeEnv: env.NODE_ENV,
+        persistence: { mode: 'postgres', connection },
+        authentication: async (c, next) => {
+          c.set('user', user);
+          c.header('cache-control', 'private, no-store');
+          await next();
+        },
+      }).fetch(request),
+    );
   } catch (error) {
     diag?.emit('SESSION_CREATION', 'error', {
       reason: 'unhandled_identity_request_error',
@@ -514,18 +560,18 @@ export async function sessionFetch(request: Request, env: SessionEnvironment): P
     console.error(
       JSON.stringify({
         stage: 'identity-request',
+        correlationId,
+        path: url.pathname,
         type: error instanceof Error ? error.name : 'UnknownError',
       }),
     );
     if (request.method === 'GET' && url.pathname === '/api/auth/callback/google') {
-      return redirectAuthError(origin, diag?.getOutcomeCode() ?? 'auth_unavailable');
+      return withCorrelation(
+        redirectAuthError(origin, diag?.getOutcomeCode() ?? 'auth_unavailable'),
+      );
     }
-    return json({ error: 'Request failed' }, 500);
+    return withCorrelation(json({ error: 'Request failed' }, 500));
   } finally {
-    try {
-      await pool.end();
-    } catch {
-      console.error(JSON.stringify({ stage: 'identity-close', outcome: 'unconfirmed' }));
-    }
+    await closePool();
   }
 }

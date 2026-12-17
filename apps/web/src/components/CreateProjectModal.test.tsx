@@ -84,4 +84,33 @@ describe('CreateProjectModal Component', () => {
 
     expect(onCloseMock).toHaveBeenCalled();
   });
+
+  it('cierra con Escape cuando no está enviando y bloquea cierre durante envío', async () => {
+    let resolveSubmit: () => void = () => {};
+    const onSubmitMock = vi.fn().mockReturnValue(
+      new Promise<void>((res) => {
+        resolveSubmit = res;
+      }),
+    );
+    const onCloseMock = vi.fn();
+
+    render(<CreateProjectModal isOpen={true} onClose={onCloseMock} onSubmit={onSubmitMock} />);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCloseMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText(/Título del proyecto \*/i), {
+      target: { value: 'Proyecto Bloqueo' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar Proyecto/i }));
+
+    expect(screen.getByRole('button', { name: /Cerrar modal/i })).toBeDisabled();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCloseMock).toHaveBeenCalledTimes(1);
+
+    resolveSubmit();
+    await waitFor(() => {
+      expect(onCloseMock).toHaveBeenCalledTimes(2);
+    });
+  });
 });

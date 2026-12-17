@@ -1,8 +1,9 @@
 import React from 'react';
 import type { TaskResponse, TaskPriorityDto } from '@is488/shared';
-import { Calendar, Tag, Users } from 'lucide-react';
+import { Calendar, GripVertical, Pencil, Tag, Users } from 'lucide-react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Badge, Button, type BadgeVariant } from './ui/index.js';
 
 export interface TaskCardProps {
   task: TaskResponse;
@@ -14,25 +15,25 @@ export interface TaskCardProps {
 
 interface PriorityConfig {
   label: string;
-  badgeClasses: string;
+  variant: BadgeVariant;
 }
 
 const PRIORITY_MAP: Record<TaskPriorityDto, PriorityConfig> = {
   LOW: {
     label: 'Baja',
-    badgeClasses: 'bg-slate-100 text-slate-700 border-slate-200',
+    variant: 'neutral',
   },
   MEDIUM: {
     label: 'Media',
-    badgeClasses: 'bg-sky-50 text-sky-800 border-sky-200',
+    variant: 'info',
   },
   HIGH: {
     label: 'Alta',
-    badgeClasses: 'bg-amber-50 text-amber-800 border-amber-200',
+    variant: 'warning',
   },
   URGENT: {
     label: 'Urgente',
-    badgeClasses: 'bg-rose-50 text-rose-800 border-rose-200 font-semibold',
+    variant: 'danger',
   },
 };
 
@@ -81,54 +82,64 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       }
       data-testid={`task-card-${task.id}`}
       aria-labelledby={headingId}
-      className={`group relative rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md ${
-        isDragging || sortableDragging ? 'z-10 opacity-60 shadow-lg' : ''
+      className={`group relative rounded-xl border border-border bg-surface p-4 text-card-foreground shadow-sm transition-shadow hover:border-border-strong hover:shadow-md ${
+        isDragging || sortableDragging ? 'z-10 opacity-60 shadow-lg ring-2 ring-ring' : ''
       }`}
     >
       {/* Encabezado de la tarjeta: Título y Prioridad */}
       <div className="flex items-start justify-between gap-2">
         <h4
           id={headingId}
-          className="text-sm font-semibold leading-snug tracking-tight text-slate-900 line-clamp-2"
+          className="line-clamp-2 break-words text-sm font-semibold leading-snug tracking-tight text-foreground"
         >
           {task.title}
         </h4>
-        <span
-          className={`shrink-0 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${priorityInfo.badgeClasses}`}
+        <Badge
+          variant={priorityInfo.variant}
+          className="shrink-0"
           aria-label={`Prioridad: ${priorityInfo.label}`}
         >
           {priorityInfo.label}
-        </span>
+        </Badge>
       </div>
 
-      {onEdit && (
-        <button
-          type="button"
-          onClick={(event) => onEdit(task, event.currentTarget)}
-          disabled={isInteractionLocked}
-          className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-unsch-garnet"
-        >
-          Editar tarea
-        </button>
-      )}
+      {/* Acciones de tarjeta */}
+      {(onEdit || isDraggable) && (
+        <div className="mt-3 space-y-2">
+          {onEdit && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={(event) => onEdit(task, event.currentTarget)}
+              disabled={isInteractionLocked}
+              className="w-full"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              Editar tarea
+            </Button>
+          )}
 
-      {isDraggable && (
-        <button
-          type="button"
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          disabled={isInteractionLocked}
-          aria-label={`Arrastrar tarea ${task.title}`}
-          className="mt-3 min-h-11 w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-unsch-garnet disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          Mover tarea
-        </button>
+          {isDraggable && (
+            <Button
+              type="button"
+              variant="secondary"
+              ref={setActivatorNodeRef}
+              {...attributes}
+              {...listeners}
+              disabled={isInteractionLocked}
+              aria-label={`Arrastrar tarea ${task.title}`}
+              className="w-full border-dashed"
+            >
+              <GripVertical className="h-3.5 w-3.5 text-foreground-muted" aria-hidden="true" />
+              Mover tarea
+            </Button>
+          )}
+        </div>
       )}
 
       {/* Descripción opcional */}
       {task.description && (
-        <p className="mt-2 text-xs leading-relaxed text-slate-600 line-clamp-3">
+        <p className="mt-2.5 line-clamp-3 break-words text-xs leading-relaxed text-foreground-secondary">
           {task.description}
         </p>
       )}
@@ -139,9 +150,9 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           {task.labels.map((label, idx) => (
             <span
               key={`${label}-${idx}`}
-              className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
+              className="inline-flex items-center rounded-md border border-border bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-foreground-secondary"
             >
-              <Tag className="mr-1 h-2.5 w-2.5 text-slate-400" aria-hidden="true" />
+              <Tag className="mr-1 h-2.5 w-2.5 text-foreground-muted" aria-hidden="true" />
               {label}
             </span>
           ))}
@@ -149,13 +160,13 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       )}
 
       {/* Metadatos inferiores: Fecha límite y Asignados */}
-      <div className="mt-3.5 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs text-slate-500">
+      <div className="mt-3.5 flex items-center justify-between border-t border-border pt-2.5 text-xs text-foreground-secondary">
         {task.dueDate ? (
           <div
-            className="flex items-center space-x-1.5 text-[11px] text-slate-600"
+            className="flex items-center gap-1.5 text-[11px] text-foreground-secondary"
             title={`Fecha límite: ${formatDueDate(task.dueDate)}`}
           >
-            <Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <Calendar className="h-3.5 w-3.5 text-foreground-muted" aria-hidden="true" />
             <span>{formatDueDate(task.dueDate)}</span>
           </div>
         ) : (
@@ -164,10 +175,10 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
         {task.assigneeIds && task.assigneeIds.length > 0 && (
           <div
-            className="flex items-center space-x-1 text-[11px] text-slate-600"
+            className="flex items-center gap-1 text-[11px] text-foreground-secondary"
             aria-label={`${task.assigneeIds.length} responsable(s) asignado(s)`}
           >
-            <Users className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <Users className="h-3.5 w-3.5 text-foreground-muted" aria-hidden="true" />
             <span className="font-medium">{task.assigneeIds.length}</span>
           </div>
         )}

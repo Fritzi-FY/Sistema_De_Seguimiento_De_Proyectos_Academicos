@@ -389,6 +389,7 @@ try {
   recordCheck('1. Secure session login, HttpOnly cookie, zero localStorage, dev headers rejected');
 
   // 2. Creación de proyecto en UI y verificación en PostgreSQL
+  await page.getByRole('button', { name: 'Proyectos', exact: true }).click();
   await page.getByRole('button', { name: /Crear Proyecto|Nuevo Proyecto/i }).click();
   await page.getByLabel(/Título del proyecto/i).fill('Proyecto E2E Integral IS488');
   await page.getByLabel(/Código de curso/i).fill('IS488');
@@ -405,7 +406,7 @@ try {
   recordCheck('2. Project creation via real UI + PostgreSQL + private cache headers');
 
   // 3. Abrir tablero Kanban, crear tarea, moverla vía API con X-Correlation-ID, recargar y validar persistencia
-  await page.getByTestId(`view-project-btn-${projectId}`).click();
+  await page.getByRole('button', { name: 'Ver detalle e integrantes', exact: true }).click();
   await page.getByTestId('kanban-board').waitFor();
   await page.screenshot({ path: join(evidenceDir, '01-kanban-board.png'), fullPage: true });
 
@@ -440,7 +441,8 @@ try {
 
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByTestId('session-user').waitFor();
-  await page.getByTestId(`view-project-btn-${projectId}`).click();
+  await page.getByRole('button', { name: 'Proyectos', exact: true }).click();
+  await page.getByRole('button', { name: 'Ver detalle e integrantes', exact: true }).click();
   await page.getByTestId(`task-card-${createdTask.id}`).waitFor();
 
   const activityRes = await context.request.get(

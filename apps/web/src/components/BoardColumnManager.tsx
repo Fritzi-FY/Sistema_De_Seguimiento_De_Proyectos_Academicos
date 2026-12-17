@@ -6,6 +6,7 @@ import {
   type TaskResponse,
   type ColumnCategoryDto,
 } from '@is488/shared';
+import { Button, Card, Input, Select } from './ui/index.js';
 
 export type ColumnAction =
   | { kind: 'create'; name: string; category: ColumnCategoryDto }
@@ -22,10 +23,6 @@ export interface BoardColumnManagerProps {
   onAction: (action: ColumnAction) => Promise<void>;
 }
 
-const buttonClass =
-  'min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-unsch-garnet disabled:opacity-50 disabled:cursor-not-allowed';
-const inputClass =
-  'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-unsch-garnet';
 const categories: Array<{ value: ColumnCategoryDto; label: string }> = [
   { value: 'TODO', label: 'Por hacer' },
   { value: 'IN_PROGRESS', label: 'En progreso' },
@@ -53,20 +50,24 @@ export function BoardColumnManager({
   const toggle = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
     };
   }, []);
+
   useEffect(() => {
     if (!open) return;
     if (mode?.kind === 'delete') cancel.current?.focus();
     else input.current?.focus();
   }, [mode, open]);
+
   useEffect(() => {
     if (notice && !pending) toggle.current?.focus();
   }, [notice, pending]);
+
   const columns = [...board.columns].sort((a, b) => a.orderIndex - b.orderIndex);
   const selected = columns.find((column) => column.id === mode?.id);
   const count = tasks.filter((task) => task.columnId === mode?.id).length;
@@ -107,10 +108,10 @@ export function BoardColumnManager({
 
   return (
     <section aria-label="Gestión de columnas" className="mb-4 space-y-3">
-      <button
+      <Button
         ref={toggle}
         type="button"
-        className={buttonClass}
+        variant="outline"
         disabled={locked}
         aria-expanded={open}
         aria-controls="column-management-panel"
@@ -123,17 +124,24 @@ export function BoardColumnManager({
         }}
       >
         {open ? 'Cerrar gestión de columnas' : 'Gestionar columnas'}
-      </button>
-      {notice && <p role="status">{notice}</p>}
+      </Button>
+
+      {notice && (
+        <p role="status" className="text-xs font-medium text-status-success">
+          {notice}
+        </p>
+      )}
       {error && (
-        <p role="alert" className="text-sm text-rose-800">
+        <p role="alert" className="text-sm font-medium text-status-danger">
           {error}
         </p>
       )}
+
       {open && (
-        <div
+        <Card
+          elevated
           id="column-management-panel"
-          className="space-y-4 rounded-xl border border-slate-300 bg-slate-50 p-4"
+          className="space-y-4 p-4"
           aria-busy={pending}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && !pending && !submitting.current) {
@@ -142,22 +150,26 @@ export function BoardColumnManager({
             }
           }}
         >
-          <h4 className="font-semibold text-slate-900">Columnas del tablero</h4>
-          <p className="text-sm text-slate-700">
-            Añade solo las etapas que necesite el proyecto. «En revisión» es opcional.
-          </p>
+          <div>
+            <h4 className="font-semibold text-foreground">Columnas del tablero</h4>
+            <p className="mt-1 text-sm text-foreground-secondary">
+              Añade solo las etapas que necesite el proyecto. «En revisión» es opcional.
+            </p>
+          </div>
+
           <ol className="space-y-2">
             {columns.map((column, index) => (
               <li
                 key={column.id}
-                className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2"
+                className="flex flex-wrap items-center gap-2 border-b border-border pb-2"
               >
-                <span className="min-w-0 break-words font-medium text-slate-900">
+                <span className="min-w-0 break-words font-medium text-foreground">
                   {index + 1}. {column.name}
                 </span>
-                <button
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline"
+                  size="sm"
                   disabled={locked}
                   aria-label={`Renombrar ${column.name}`}
                   onClick={() => {
@@ -167,10 +179,11 @@ export function BoardColumnManager({
                   }}
                 >
                   Renombrar
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline"
+                  size="sm"
                   disabled={locked || index === 0}
                   aria-label={`Mover ${column.name} antes`}
                   onClick={() =>
@@ -178,10 +191,11 @@ export function BoardColumnManager({
                   }
                 >
                   Mover antes
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline"
+                  size="sm"
                   disabled={locked || index === columns.length - 1}
                   aria-label={`Mover ${column.name} después`}
                   onClick={() =>
@@ -189,12 +203,14 @@ export function BoardColumnManager({
                   }
                 >
                   Mover después
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline"
+                  size="sm"
                   disabled={locked || columns.length <= 1}
                   aria-label={`Eliminar ${column.name}`}
+                  className="border-status-danger/30 text-status-danger hover:bg-status-danger-bg"
                   onClick={() => {
                     setMode({ kind: 'delete', id: column.id });
                     setTarget('');
@@ -202,13 +218,17 @@ export function BoardColumnManager({
                   }}
                 >
                   Eliminar
-                </button>
+                </Button>
               </li>
             ))}
           </ol>
+
           {columns.length <= 1 && (
-            <p className="text-sm text-slate-700">No se puede eliminar la última columna.</p>
+            <p className="text-sm text-foreground-secondary">
+              No se puede eliminar la última columna.
+            </p>
           )}
+
           {mode?.kind === 'delete' && selected ? (
             <form
               aria-label={`Confirmar eliminación de ${selected.name}`}
@@ -226,19 +246,20 @@ export function BoardColumnManager({
               }}
             >
               <fieldset disabled={locked} className="space-y-3">
-                <legend className="font-semibold text-slate-900">
+                <legend className="font-semibold text-foreground">
                   ¿Eliminar «{selected.name}»?
                 </legend>
-                <p className="text-sm text-slate-700">
+                <p className="text-sm text-foreground-secondary">
                   Esta acción elimina la columna.{' '}
                   {count > 0
                     ? `${count} tarea(s) se trasladarán al final del destino elegido, conservando su orden.`
                     : 'No contiene tareas en la última consulta. El servidor comprobará su estado al eliminar.'}
                 </p>
-                <label className="block text-sm text-slate-800">
-                  Destino de las tareas {count > 0 ? '(obligatorio)' : '(si hay tareas nuevas)'}
-                  <select
-                    className={inputClass}
+                <label className="block space-y-1 text-sm text-foreground">
+                  <span>
+                    Destino de las tareas {count > 0 ? '(obligatorio)' : '(si hay tareas nuevas)'}
+                  </span>
+                  <Select
                     value={target}
                     onChange={(event) => setTarget(event.target.value)}
                     required={count > 0}
@@ -251,13 +272,13 @@ export function BoardColumnManager({
                           {column.name}
                         </option>
                       ))}
-                  </select>
+                  </Select>
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  <button
+                  <Button
                     ref={cancel}
                     type="button"
-                    className={buttonClass}
+                    variant="outline"
                     onClick={() => {
                       setMode(null);
                       setName('');
@@ -265,10 +286,10 @@ export function BoardColumnManager({
                     }}
                   >
                     Cancelar eliminación
-                  </button>
-                  <button type="submit" className={buttonClass}>
+                  </Button>
+                  <Button type="submit" variant="danger">
                     Confirmar eliminación
-                  </button>
+                  </Button>
                 </div>
               </fieldset>
             </form>
@@ -283,14 +304,13 @@ export function BoardColumnManager({
               }}
             >
               <fieldset disabled={locked} className="space-y-3">
-                <legend className="font-semibold text-slate-900">
+                <legend className="font-semibold text-foreground">
                   {mode ? 'Renombrar columna' : 'Crear columna'}
                 </legend>
-                <label className="block text-sm text-slate-800">
-                  Nombre de columna
-                  <input
+                <label className="block space-y-1 text-sm text-foreground">
+                  <span>Nombre de columna</span>
+                  <Input
                     ref={input}
-                    className={inputClass}
                     value={name}
                     maxLength={50}
                     required
@@ -298,10 +318,9 @@ export function BoardColumnManager({
                   />
                 </label>
                 {!mode && (
-                  <label className="block text-sm text-slate-800">
-                    Categoría de columna
-                    <select
-                      className={inputClass}
+                  <label className="block space-y-1 text-sm text-foreground">
+                    <span>Categoría de columna</span>
+                    <Select
                       value={category}
                       onChange={(event) => setCategory(event.target.value as ColumnCategoryDto)}
                     >
@@ -310,31 +329,36 @@ export function BoardColumnManager({
                           {item.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <button type="submit" className={buttonClass}>
+                  <Button type="submit">
                     {pending ? 'Guardando columna…' : mode ? 'Guardar nombre' : 'Crear columna'}
-                  </button>
+                  </Button>
                   {mode && (
-                    <button
+                    <Button
                       type="button"
-                      className={buttonClass}
+                      variant="outline"
                       onClick={() => {
                         setMode(null);
                         setName('');
                       }}
                     >
                       Cancelar cambio de nombre
-                    </button>
+                    </Button>
                   )}
                 </div>
               </fieldset>
             </form>
           )}
-          {pending && <p role="status">Esperando confirmación y actualización del tablero…</p>}
-        </div>
+
+          {pending && (
+            <p role="status" className="text-xs font-medium text-foreground-secondary">
+              Esperando confirmación y actualización del tablero…
+            </p>
+          )}
+        </Card>
       )}
     </section>
   );

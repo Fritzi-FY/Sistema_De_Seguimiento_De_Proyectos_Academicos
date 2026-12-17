@@ -64,6 +64,16 @@ describe('KanbanColumn Component', () => {
     );
   });
 
+  it('resalta la lista cuando la columna es el destino del arrastre', () => {
+    render(<KanbanColumn column={sampleColumn} tasks={[]} isDropTarget />);
+
+    const taskList = screen.getByRole('list', {
+      name: `Tareas en columna ${sampleColumn.name}`,
+    });
+    expect(taskList.className).toContain('bg-primary/5');
+    expect(taskList.className).toContain('ring-2');
+  });
+
   it('propaga la apertura de edición hasta la tarjeta', () => {
     const task = makeTask('task-edit', 0, 'Editar esta tarea');
     const onEditTask = vi.fn();

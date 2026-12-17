@@ -720,6 +720,33 @@ describe('KanbanBoard Component', () => {
     expect(screen.getByTestId(`column-task-count-${editColumn.id}`)).toHaveTextContent('1');
   });
 
+  it('cierra el modal de edición con Escape y devuelve el foco al control de la tarjeta', async () => {
+    const editColumn = { ...sampleBoard.columns[0]!, id: '44444444-4444-4444-8444-444444444441' };
+    const originalTask = makeTask(
+      '55555555-5555-4555-8555-555555555555',
+      editColumn.id,
+      0,
+      'Tarea original',
+    );
+    render(
+      <KanbanBoard
+        projectId={sampleProjectId}
+        boardFetcher={vi.fn().mockResolvedValue({ ...sampleBoard, columns: [editColumn] })}
+        tasksFetcher={vi.fn().mockResolvedValue([originalTask])}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByText('Tarea original')).toBeInTheDocument());
+    const opener = screen.getByRole('button', { name: 'Editar tarea' });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+  });
+
   it('debe conservar la tarjeta y los cambios del formulario si el PATCH falla', async () => {
     const editColumn = { ...sampleBoard.columns[0]!, id: '44444444-4444-4444-8444-444444444441' };
     const originalTask = {

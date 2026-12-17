@@ -127,6 +127,26 @@ describe('ProjectDetail Component', () => {
     });
   });
 
+  it('cierra con Escape y devuelve el foco al control del creador', async () => {
+    render(
+      <ProjectDetail
+        project={sampleProject}
+        currentUserId="11111111-1111-4111-8111-111111111111"
+        onBack={vi.fn()}
+        membersFetcher={vi.fn().mockResolvedValue(sampleMembers)}
+      />,
+    );
+
+    const opener = await screen.findByTestId('open-add-member-modal-btn');
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+  });
+
   it('no debe mostrar botón de agregar integrante a un colaborador que no es el creador', async () => {
     const membersFetcherMock = vi.fn().mockResolvedValue(sampleMembers);
 
@@ -179,6 +199,39 @@ describe('ProjectDetail Component', () => {
       );
       expect(screen.queryByText('22222222-2222-4222-8222-222222222222')).not.toBeInTheDocument();
     });
+  });
+
+  it('muestra feedback accesible sin usar window.alert si falla el retiro de un integrante', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const membersFetcherMock = vi.fn().mockResolvedValue(sampleMembers);
+    const memberRemoverMock = vi.fn().mockRejectedValue(new Error('Fallo de red al retirar'));
+
+    render(
+      <ProjectDetail
+        project={sampleProject}
+        currentUserId="11111111-1111-4111-8111-111111111111"
+        onBack={vi.fn()}
+        membersFetcher={membersFetcherMock}
+        memberRemover={memberRemoverMock}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('remove-member-btn-22222222-2222-4222-8222-222222222222'),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('remove-member-btn-22222222-2222-4222-8222-222222222222'));
+
+    await waitFor(() => {
+      const membersSection = screen.getByTestId('members-list');
+      expect(within(membersSection).getByRole('alert')).toHaveTextContent(
+        'Fallo de red al retirar',
+      );
+    });
+    expect(alertSpy).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
   });
 
   it('debe integrar y renderizar la sección de Tablero Kanban con columnas y tarjetas', async () => {

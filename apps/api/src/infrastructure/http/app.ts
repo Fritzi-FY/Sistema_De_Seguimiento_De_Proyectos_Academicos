@@ -38,7 +38,11 @@ import type {
   TaskRepositoryPort,
   TaskActivityRepositoryPort,
 } from '@is488/shared';
-import type { Project, ProjectMembership } from '@is488/shared';
+import {
+  normalizeTaskActivityCorrelation,
+  type Project,
+  type ProjectMembership,
+} from '@is488/shared';
 import { SystemClock } from '../adapters/clock/system-clock.adapter.js';
 import { InMemoryProjectRepository } from '../adapters/repositories/in-memory-project.repository.js';
 import { InMemoryMembershipRepository } from '../adapters/repositories/in-memory-membership.repository.js';
@@ -213,6 +217,10 @@ export function createApp(options: AppOptions = {}) {
   const app = new Hono();
   app.use('/api/*', async (c, next) => {
     const isPublicEndpoint = c.req.path === '/api/health' || c.req.path === '/api/openapi.json';
+    const correlationId =
+      normalizeTaskActivityCorrelation(c.req.header('X-Correlation-ID')).correlationId ??
+      crypto.randomUUID();
+    c.header('X-Correlation-ID', correlationId);
     if (!isPublicEndpoint) {
       c.header('Vary', 'Cookie');
     }
@@ -220,6 +228,10 @@ export function createApp(options: AppOptions = {}) {
     if (!isPublicEndpoint && c.res) {
       const headers = new Headers(c.res.headers);
       let changed = false;
+      if (!headers.has('X-Correlation-ID')) {
+        headers.set('X-Correlation-ID', correlationId);
+        changed = true;
+      }
       if (!headers.has('Vary')) {
         headers.set('Vary', 'Cookie');
         changed = true;
@@ -362,7 +374,9 @@ export function createApp(options: AppOptions = {}) {
         throw new Error('Local SQL connection required');
       connection = { connectionString: env.DATABASE_URL };
     }
-    const session = new SqlSession(connection, () => c.get('user')?.userId);
+    const session = new SqlSession(connection, () => c.get('user')?.userId, {
+      groupReads: c.req.method === 'GET',
+    });
     return sqlRequestScope.run(session, async () => {
       try {
         await next();
@@ -373,7 +387,20 @@ export function createApp(options: AppOptions = {}) {
   });
 
   // Manejo de errores global: nunca divulga stack traces internos ni variables de entorno
-  app.onError((_err, c) => {
+  app.onError((err, c) => {
+    const correlationId =
+      normalizeTaskActivityCorrelation(c.req.header('X-Correlation-ID')).correlationId ??
+      crypto.randomUUID();
+    console.error(
+      JSON.stringify({
+        stage: 'http-error',
+        correlationId,
+        method: c.req.method,
+        path: c.req.path,
+        errorName: err instanceof Error ? err.name : 'UnknownError',
+      }),
+    );
+    c.header('X-Correlation-ID', correlationId);
     return c.json({ error: 'Internal Server Error' }, 500);
   });
 

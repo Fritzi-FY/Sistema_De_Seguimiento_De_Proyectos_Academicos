@@ -24,6 +24,7 @@ export function authOptions(
     origin: string;
     mail: IdentityMailPort;
     linkingSchemaReady?: boolean;
+    validateSchema?: boolean;
   },
 ): BetterAuthOptions {
   return {
@@ -86,7 +87,10 @@ export function authOptions(
       window: 60,
     },
     advanced: {
-      database: { generateId: 'uuid' },
+      database: {
+        generateId: 'uuid',
+        ...(settings.validateSchema === false ? { validateSchema: false } : {}),
+      },
       useSecureCookies: true,
       defaultCookieAttributes: { httpOnly: true, secure: true, sameSite: 'lax', path: '/' },
     },
@@ -131,17 +135,20 @@ export class BetterAuthSessionAdapter implements IdentitySessionPort {
       mail: IdentityMailPort;
       linkingSchemaReady?: boolean;
       activationSchemaReady?: boolean;
+      validateSchema?: boolean;
     },
   ) {
     this.auth = betterAuth(authOptions(pool, settings));
   }
-  async ready() {
+  async ready(options?: { checkSchema?: boolean }) {
     const context = await this.auth.$context;
     if (context.oauthConfig.storeStateStrategy !== 'database') {
       throw new Error('OAuth state must be stored in the database');
     }
     guardOAuthStateConsumption(context.internalAdapter);
-    await context.checkSchema?.();
+    if (options?.checkSchema !== false) {
+      await context.checkSchema?.();
+    }
   }
   googleRoutes(clientId: string, clientSecret: string, diag?: OAuthDiagnostics) {
     const build = async (state: string, includeActivation: boolean) =>
