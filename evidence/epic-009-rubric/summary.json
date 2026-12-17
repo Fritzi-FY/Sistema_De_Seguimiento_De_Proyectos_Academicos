@@ -1,0 +1,46 @@
+{
+  "at": "2026-12-17T03:58:00Z",
+  "branch": "feature/epic-009-quality-hardening",
+  "baseCommit": "510a0fa",
+  "criteriaCount": 16,
+  "evidenceArtifacts": {
+    "cachingAndCdn": [
+      "apps/web/public/_headers",
+      "apps/api/src/infrastructure/http/caching-policy.test.ts"
+    ],
+    "scalability": [
+      "evidence/epic-009-scalability/frontend-bundle-metrics.json",
+      "evidence/epic-009-scalability/pg-explain-metrics.json"
+    ],
+    "loadTestingK6": [
+      "tests/load/k6/smoke.js",
+      "tests/load/k6/api-load.js",
+      "tests/load/k6/lib/guard.js",
+      "evidence/epic-009-load/local-results.json"
+    ],
+    "endToEndPlaywright": [
+      "tests/e2e/critical-flows.e2e.mjs",
+      "evidence/epic-009-e2e/results.json",
+      "evidence/epic-009-e2e/01-kanban-board.png",
+      "evidence/epic-009-e2e/02-task-list-view.png",
+      "evidence/epic-009-e2e/03-student-notifications.png"
+    ],
+    "cicdWorkflows": [
+      ".github/workflows/security-and-contracts.yml",
+      ".github/workflows/e2e.yml",
+      ".github/workflows/load-test.yml",
+      ".github/workflows/cd.yml",
+      "scripts/scan-secrets.mjs",
+      "scripts/smoke-check.mjs"
+    ],
+    "architectureDiagrams": ["docs/architecture-diagrams/rendered/manifest.json"],
+    "rubricMatrix": "docs/13-rubric-evidence-matrix.md"
+  },
+  "boundaries": {
+    "d09Touched": false,
+    "uiUxRedesignTouched": false,
+    "googleLoadTested": false,
+    "openRouterPaidCallsInTests": false,
+    "remoteStagingExecuted": false
+  }
+}
