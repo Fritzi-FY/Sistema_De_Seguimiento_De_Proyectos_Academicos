@@ -106,9 +106,15 @@ Los cambios estaban sin commit en el worktree `final-integration`. Verificados, 
 
 ### INMEDIATAS
 
-- [ ] **Verificar que CI del PR #18 pase** — E2E, CI Baseline, Security
-- [ ] **Abrir PR de epic-010** hacia `main` con toda la integración final
-- [ ] **Verificar CI de epic-010** — todos los workflows deben pasar
+- [~] **CI del PR #18** — CI Baseline ✅, Security ✅, E2E requiere aprobación manual del propietario (commits de Copilot bot requieren autorización GitHub)
+- [ ] **Abrir PR de epic-010** hacia `main` — rama `feature/epic-010-final-integration` lista
+- [x] **CI Baseline de epic-010** — ✅ todas las ejecuciones pasan
+
+### ACCIÓN REQUERIDA DEL PROPIETARIO
+
+1. En GitHub PR #18: aprobar ejecución de workflows pendientes (E2E #7 y #9 — "Action required")
+2. Abrir PR: `feature/epic-010-final-integration` → `main` en GitHub
+3. Aprobar ejecución de workflows del nuevo PR de epic-010
 
 ### PRIORIDAD 3 — Integración final
 
