@@ -8,8 +8,8 @@ const pull = {
   number: 7,
   merged_at: '2026-01-01T12:00:00Z',
   merge_commit_sha: sha,
-  base: { ref: 'main' },
-  head: { sha: head },
+  base: { ref: 'main', repo: { id: 101 } },
+  head: { sha: head, ref: 'fix/e2e', repo: { id: 101 } },
   user: { login: 'author', id: 42 },
 };
 const ownerReview = {
@@ -66,10 +66,14 @@ function fixture(overrides = {}) {
             id: 1,
             run_attempt: 1,
             head_sha: isE2E ? head : sha,
-            head_branch: 'main',
+            head_branch: isE2E ? 'fix/e2e' : 'main',
+            event: isE2E ? 'pull_request' : 'push',
+            head_repository: { id: 101 },
+            repository: { id: 101 },
             status: 'completed',
             conclusion: overrides.conclusion ?? 'success',
-            pull_requests: [{ number: 7 }],
+            pull_requests: overrides.runPulls ?? [{ number: 7 }],
+            ...(isE2E ? overrides.e2eRun : {}),
           },
         ],
       };
@@ -162,5 +166,22 @@ describe('QA delivery gate', () => {
       }),
       /requested changes/,
     );
+  });
+  it('accepts a successful E2E with an empty PR list only when run identity matches', async () => {
+    await verifyDelivery({ repository: 'owner/repo', sha, get: fixture({ runPulls: [] }) });
+    for (const e2eRun of [
+      { event: 'push' },
+      { head_sha: sha },
+      { head_branch: 'fix/other' },
+      { head_repository: { id: 102 } },
+      { repository: { id: 102 } },
+      { pull_requests: [{ number: 8 }] },
+      { pull_requests: null },
+      { conclusion: 'failure' },
+    ]) {
+      await assert.rejects(
+        verifyDelivery({ repository: 'owner/repo', sha, get: fixture({ runPulls: [], e2eRun }) }),
+      );
+    }
   });
 });
