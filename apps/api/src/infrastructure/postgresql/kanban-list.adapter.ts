@@ -1,6 +1,6 @@
 import type { TaskListPort, TaskListParams, TaskListResult } from '@is488/shared';
 import { currentSqlSession } from './session.js';
-import { taskFromRow, taskSelection } from './kanban-store.js';
+import { taskFromRow } from './kanban-store.js';
 
 export class PostgresqlTaskListAdapter implements TaskListPort {
   async listProjectTasks(params: TaskListParams): Promise<TaskListResult> {
@@ -29,7 +29,7 @@ export class PostgresqlTaskListAdapter implements TaskListPort {
     );
     values.push(limit, (page - 1) * limit);
     const result = await currentSqlSession().query(
-      `WITH filtered AS MATERIALIZED (SELECT ${taskSelection} FROM public.tasks t WHERE ${where.join(' AND ')}) SELECT (SELECT count(*)::int FROM filtered) AS total,COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.column_id,p.order_index,p.created_at) FROM (SELECT * FROM filtered ORDER BY column_id,order_index,created_at LIMIT $${values.length - 1} OFFSET $${values.length}) p),'[]'::jsonb) AS items`,
+      `WITH filtered AS MATERIALIZED (SELECT t.* FROM public.tasks t WHERE ${where.join(' AND ')}) SELECT (SELECT count(*)::int FROM filtered) AS total,COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.column_id,p.order_index,p.created_at) FROM (SELECT f.*,COALESCE((SELECT array_agg(a.user_id ORDER BY a.position) FROM public.task_assignees a WHERE a.task_id=f.id),'{}'::text[]) AS assignee_ids FROM filtered f ORDER BY f.column_id,f.order_index,f.created_at LIMIT $${values.length - 1} OFFSET $${values.length}) p),'[]'::jsonb) AS items`,
       values,
     );
     const row = result.rows[0];

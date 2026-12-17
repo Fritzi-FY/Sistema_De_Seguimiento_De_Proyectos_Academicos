@@ -573,11 +573,14 @@ describe('DashboardView — health section', () => {
   });
 
   it('shows health error and retry button', async () => {
-    const fetcher = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({
-      status: 'ok',
-      version: '1.0.0',
-      timestamp: '2026-11-26T06:00:00.000Z',
-    });
+    const fetcher = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce({
+        status: 'ok',
+        version: '1.0.0',
+        timestamp: '2026-11-26T06:00:00.000Z',
+      });
     render(
       <DashboardView
         user={studentUser}
