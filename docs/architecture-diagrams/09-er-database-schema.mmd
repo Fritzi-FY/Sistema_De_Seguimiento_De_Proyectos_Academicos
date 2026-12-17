@@ -1,0 +1,77 @@
+erDiagram
+    AUTH_USER ||--o{ AUTH_SESSION : "owns"
+    AUTH_USER ||--o{ AUTH_ACCOUNT : "has"
+    AUTH_USER ||--|| AUTH_ROLE_GRANTS : "granted_role"
+    AUTH_USER ||--o{ PROJECT_MEMBERSHIPS : "participates"
+    AUTH_USER ||--o{ TEACHER_PROJECT_ASSIGNMENTS : "supervises"
+
+    PROJECTS ||--o{ PROJECT_MEMBERSHIPS : "has_members"
+    PROJECTS ||--o{ TEACHER_PROJECT_ASSIGNMENTS : "assigned_to"
+    PROJECTS ||--|| BOARDS : "owns"
+    PROJECTS ||--o{ TASKS : "groups"
+    PROJECTS ||--o{ TEACHER_REVIEW_REQUESTS : "receives"
+    PROJECTS ||--o{ AI_ANALYSIS_QUOTA : "meters"
+
+    BOARDS ||--|{ BOARD_COLUMNS : "contains"
+    BOARD_COLUMNS ||--o{ TASKS : "orders"
+    TASKS ||--o{ TASK_ASSIGNEES : "assigned"
+    TASKS ||--o{ TASK_ACTIVITY : "audits"
+
+    TEACHER_REVIEW_REQUESTS ||--|{ TEACHER_REVIEW_ACTIONS : "tracks"
+    TEACHER_REVIEW_REQUESTS ||--o{ INTERNAL_NOTIFICATIONS : "notifies_for"
+    TEACHER_REVIEW_ACTIONS ||--o{ INTERNAL_NOTIFICATIONS : "triggers"
+
+    PROJECTS {
+        uuid id PK
+        text title
+        text course_code
+        text status
+        timestamptz start_date
+        timestamptz target_date
+        text creator_id
+    }
+    BOARDS {
+        uuid id PK
+        uuid project_id UK
+        bigint revision
+    }
+    BOARD_COLUMNS {
+        uuid id PK
+        uuid project_id FK
+        uuid board_id FK
+        text category
+        int order_index
+    }
+    TASKS {
+        uuid id PK
+        uuid project_id FK
+        uuid column_id FK
+        text priority
+        int order_index
+        boolean deleted
+    }
+    TASK_ACTIVITY {
+        uuid id PK
+        uuid project_id FK
+        uuid task_id FK
+        text actor_id
+        uuid correlation_id
+        text action
+        timestamptz created_at
+    }
+    INTERNAL_NOTIFICATIONS {
+        uuid id PK
+        text recipient_user_id
+        uuid project_id FK
+        uuid review_id FK
+        uuid response_action_id FK
+        text response_status
+        timestamptz created_at
+    }
+    AI_ANALYSIS_QUOTA {
+        uuid id PK
+        text user_id
+        uuid project_id FK
+        text status
+        timestamptz started_at
+    }

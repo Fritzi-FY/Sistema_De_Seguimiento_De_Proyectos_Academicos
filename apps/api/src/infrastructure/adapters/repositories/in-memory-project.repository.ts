@@ -61,6 +61,23 @@ export class InMemoryProjectRepository implements ProjectRepositoryPort {
   }
 
   /**
+   * Busca múltiples proyectos por sus identificadores UUID en un único paso.
+   */
+  async findByIds(ids: readonly string[]): Promise<Project[]> {
+    const seen = new Set<string>();
+    const results: Project[] = [];
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const project = this.storage.get(id);
+      if (project) {
+        results.push({ ...project });
+      }
+    }
+    return results;
+  }
+
+  /**
    * Retorna todos los proyectos existentes en memoria.
    */
   async findAll(): Promise<Project[]> {

@@ -1,0 +1,22 @@
+flowchart LR
+    Student(["Estudiante UNSCH<br/>Gestión de proyectos, Kanban, entregas y bandeja"])
+    Teacher(["Docente Supervisor<br/>Revisión y observaciones de proyectos asignados"])
+    Admin(["Administrador<br/>Gestión de roles institucionales"])
+
+    App["Sistema de Seguimiento de Proyectos Académicos IS488<br/>(Monolito Modular Hexagonal sobre Cloudflare Workers + React SPA)"]
+
+    Google(["Google OAuth 2.0<br/>Identidad institucional @unsch.edu.pe — D09"])
+    PG[("PostgreSQL 18<br/>Fuente de verdad transaccional + Append-only")]
+    OpenRouter(["OpenRouter API<br/>Asistente IA formativo no vinculante"])
+    Mail(["Proveedor de Correo<br/>Verificación de cuenta"])
+    GitHubActions(["GitHub Actions CI/CD<br/>OpenSpec, Tests, E2E, k6, Wrangler"])
+
+    Student -->|HTTPS / Cookie HttpOnly| App
+    Teacher -->|HTTPS / Cookie HttpOnly| App
+    Admin -->|HTTPS / Administración| App
+
+    App -->|OIDC / OAuth 2.0| Google
+    App -->|SQL parametrizado vía Hyperdrive| PG
+    App -->|HTTPS + AbortController 8s| OpenRouter
+    App -->|SMTP / API Transaccional| Mail
+    GitHubActions -->|Validación + Despliegue| App

@@ -74,12 +74,8 @@ export class ListProjectsUseCase {
     const memberProjectIds = [
       ...new Set([...activeMemberships.map((m) => m.projectId), ...assigned]),
     ];
-    const memberProjects = await Promise.all(
-      memberProjectIds.map((id) => this.projectRepository.findById(id)),
-    );
-    const validMemberProjects = memberProjects.filter(
-      (p): p is NonNullable<typeof p> => p !== null,
-    );
+    const validMemberProjects =
+      memberProjectIds.length > 0 ? await this.projectRepository.findByIds(memberProjectIds) : [];
 
     // Unión deduplicada por id
     const projectsById = new Map(createdProjects.map((p) => [p.id, p]));

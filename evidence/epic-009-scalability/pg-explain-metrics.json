@@ -1,0 +1,295 @@
+{
+  "at": "2026-12-17T03:24:36.851Z",
+  "environment": "isolated_ephemeral_postgresql_18_local",
+  "dataset": {
+    "projects": 60,
+    "tasks": 1800,
+    "taskActivityEvents": 1800,
+    "internalNotifications": 600
+  },
+  "baselinePlans": [
+    {
+      "name": "projects_batch_find_by_ids",
+      "executionTimeMs": 0.468,
+      "planningTimeMs": 3.112,
+      "nodes": [
+        {
+          "nodeType": "Sort",
+          "relation": null,
+          "index": null,
+          "actualRows": 25,
+          "sharedHit": 8,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Seq Scan",
+          "relation": "projects",
+          "index": null,
+          "actualRows": 25,
+          "sharedHit": 2,
+          "sharedRead": 0
+        }
+      ]
+    },
+    {
+      "name": "kanban_tasks_paginated_list",
+      "executionTimeMs": 2.577,
+      "planningTimeMs": 9.623,
+      "nodes": [
+        {
+          "nodeType": "Result",
+          "relation": null,
+          "index": null,
+          "actualRows": 1,
+          "sharedHit": 97,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Bitmap Heap Scan",
+          "relation": "tasks",
+          "index": null,
+          "actualRows": 30,
+          "sharedHit": 94,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Bitmap Index Scan",
+          "relation": null,
+          "index": "tasks_project_order_idx",
+          "actualRows": 30,
+          "sharedHit": 3,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Aggregate",
+          "relation": null,
+          "index": null,
+          "actualRows": 1,
+          "sharedHit": 90,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Index Scan",
+          "relation": "task_assignees",
+          "index": "task_assignees_pkey",
+          "actualRows": 1,
+          "sharedHit": 90,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Aggregate",
+          "relation": null,
+          "index": null,
+          "actualRows": 1,
+          "sharedHit": 94,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "CTE Scan",
+          "relation": null,
+          "index": null,
+          "actualRows": 30,
+          "sharedHit": 94,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Aggregate",
+          "relation": null,
+          "index": null,
+          "actualRows": 1,
+          "sharedHit": 3,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Subquery Scan",
+          "relation": null,
+          "index": null,
+          "actualRows": 20,
+          "sharedHit": 3,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Limit",
+          "relation": null,
+          "index": null,
+          "actualRows": 20,
+          "sharedHit": 3,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Sort",
+          "relation": null,
+          "index": null,
+          "actualRows": 20,
+          "sharedHit": 3,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "CTE Scan",
+          "relation": null,
+          "index": null,
+          "actualRows": 30,
+          "sharedHit": 0,
+          "sharedRead": 0
+        }
+      ]
+    },
+    {
+      "name": "task_activity_history",
+      "executionTimeMs": 0.034,
+      "planningTimeMs": 3.694,
+      "nodes": [
+        {
+          "nodeType": "Index Scan",
+          "relation": "task_activity",
+          "index": "task_activity_task_time_idx",
+          "actualRows": 1,
+          "sharedHit": 3,
+          "sharedRead": 0
+        }
+      ]
+    },
+    {
+      "name": "student_review_notifications_cursor_page",
+      "executionTimeMs": 2.608,
+      "planningTimeMs": 9.343,
+      "nodes": [
+        {
+          "nodeType": "Limit",
+          "relation": null,
+          "index": null,
+          "actualRows": 21,
+          "sharedHit": 35,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Sort",
+          "relation": null,
+          "index": null,
+          "actualRows": 21,
+          "sharedHit": 35,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Hash Join",
+          "relation": null,
+          "index": null,
+          "actualRows": 420,
+          "sharedHit": 35,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Hash Join",
+          "relation": null,
+          "index": null,
+          "actualRows": 420,
+          "sharedHit": 20,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Seq Scan",
+          "relation": "internal_notifications",
+          "index": null,
+          "actualRows": 600,
+          "sharedHit": 18,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Hash",
+          "relation": null,
+          "index": null,
+          "actualRows": 42,
+          "sharedHit": 2,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Seq Scan",
+          "relation": "project_memberships",
+          "index": null,
+          "actualRows": 42,
+          "sharedHit": 2,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Hash",
+          "relation": null,
+          "index": null,
+          "actualRows": 600,
+          "sharedHit": 15,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Seq Scan",
+          "relation": "teacher_review_requests",
+          "index": null,
+          "actualRows": 600,
+          "sharedHit": 15,
+          "sharedRead": 0
+        }
+      ]
+    }
+  ],
+  "candidateMigration0014Comparison": {
+    "proposedIndex": "CREATE INDEX internal_notifications_recipient_kind_order_idx ON public.internal_notifications (recipient_user_id, kind, created_at DESC, id DESC);",
+    "note": "Reserved for migration >= 0014 after D09 (0010-0013) merges to avoid manifest/version collision.",
+    "afterIndex": {
+      "name": "student_review_notifications_cursor_page_with_0014_index",
+      "executionTimeMs": 2.886,
+      "planningTimeMs": 2.439,
+      "nodes": [
+        {
+          "nodeType": "Limit",
+          "relation": null,
+          "index": null,
+          "actualRows": 21,
+          "sharedHit": 137,
+          "sharedRead": 2
+        },
+        {
+          "nodeType": "Nested Loop",
+          "relation": null,
+          "index": null,
+          "actualRows": 21,
+          "sharedHit": 137,
+          "sharedRead": 2
+        },
+        {
+          "nodeType": "Nested Loop",
+          "relation": null,
+          "index": null,
+          "actualRows": 21,
+          "sharedHit": 74,
+          "sharedRead": 2
+        },
+        {
+          "nodeType": "Index Scan",
+          "relation": "internal_notifications",
+          "index": "internal_notifications_recipient_kind_order_idx",
+          "actualRows": 51,
+          "sharedHit": 2,
+          "sharedRead": 2
+        },
+        {
+          "nodeType": "Index Only Scan",
+          "relation": "project_memberships",
+          "index": "membership_active_user",
+          "actualRows": 0.41,
+          "sharedHit": 72,
+          "sharedRead": 0
+        },
+        {
+          "nodeType": "Index Scan",
+          "relation": "teacher_review_requests",
+          "index": "teacher_review_requests_pkey",
+          "actualRows": 1,
+          "sharedHit": 63,
+          "sharedRead": 0
+        }
+      ]
+    }
+  },
+  "workerConnectionStrategy": {
+    "runtime": "Cloudflare Workers + Hyperdrive",
+    "designNote": "Hyperdrive manages edge connection pooling across Worker isolates. Individual Worker requests open short-lived request-scoped SqlSession connections and close them on response end to respect workerd per-request I/O isolation."
+  }
+}

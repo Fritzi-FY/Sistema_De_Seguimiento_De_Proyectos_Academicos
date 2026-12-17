@@ -39,6 +39,12 @@ export interface ProjectRepositoryPort {
   findById(id: string): Promise<Project | null>;
 
   /**
+   * Busca múltiples proyectos por sus identificadores UUID en una sola consulta batch.
+   * Permite evitar patrones de consulta N+1 al resolver proyectos por membresías/asignaciones.
+   */
+  findByIds(ids: readonly string[]): Promise<Project[]>;
+
+  /**
    * Retorna todos los proyectos registrados.
    */
   findAll(): Promise<Project[]>;

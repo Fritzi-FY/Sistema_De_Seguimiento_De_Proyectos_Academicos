@@ -131,6 +131,10 @@ Los módulos pueden compartir una base PostgreSQL, pero no deben leer/escribir a
 - ADR-006: archivos binarios fuera de la primera versión.
 - ADR-007: estrategia de caché sin Redis inicial.
 
-## 3.12 Documentación C4 pendiente de materializar gráficamente
+## 3.12 Diagramas C4, secuencias y topología materializados
 
-Los diagramas Mermaid incluidos aquí son la fuente editable inicial. Para la sustentación, exportar los diagramas de contexto, contenedores y componentes a SVG/PNG o reconstruirlos en draw.io, manteniendo sincronía con la arquitectura real.
+Los diagramas editables (`.mmd`) y exportados reproducibles (`svg` y `png`) se encuentran en `docs/architecture-diagrams/` y `docs/architecture-diagrams/rendered/`:
+
+- Alto nivel: `01-c4-context.mmd`, `02-c4-containers.mmd`, `03-deployment-cdn-topology.mmd`.
+- Bajo nivel: `04-c4-components-api.mmd`, `05-seq-auth-session.mmd`, `06-seq-kanban-correlation.mmd`, `07-seq-reviews-notifications.mmd`, `08-seq-ai-quota-degradation.mmd`.
+- Script de exportación reproducible: `node scripts/export-diagrams.mjs`.

@@ -1,0 +1,39 @@
+name: Security and API Contracts
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-and-contracts:
+    name: Secret Scan, Dependency Audit, and OpenAPI/Cache Contracts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies (clean install)
+        run: npm ci
+
+      - name: Scan repository for secret patterns
+        run: node scripts/scan-secrets.mjs
+
+      - name: Audit production dependencies (advisory report)
+        run: npm audit --omit=dev --audit-level=high || echo "::warning::Production dependency audit reported advisories; inspect output."
+
+      - name: Run OpenAPI and Caching Policy Contract Tests
+        run: npx vitest run apps/api/src/infrastructure/openapi/ apps/api/src/infrastructure/http/caching-policy.test.ts apps/api/src/infrastructure/http/app.test.ts
