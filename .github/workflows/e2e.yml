@@ -37,11 +37,8 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Install dependencies
+      - name: Install dependencies (includes playwright@1.62.1)
         run: npm ci
-
-      - name: Install Playwright package
-        run: npm install --no-save playwright@1.62.1
 
       - name: Install Playwright Chromium browser
         run: npx playwright@1.62.1 install chromium
