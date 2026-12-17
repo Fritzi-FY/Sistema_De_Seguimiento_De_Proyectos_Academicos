@@ -117,7 +117,19 @@ export async function verifyDelivery({ repository, sha, get, wait = delay }) {
   const run = latestRun(
     e2e.workflow_runs,
     (item) =>
-      item.head_sha === pull.head.sha && item.pull_requests.some((pr) => pr.number === pull.number),
+      item.event === 'pull_request' &&
+      item.head_sha === pull.head.sha &&
+      typeof pull.head.ref === 'string' &&
+      item.head_branch === pull.head.ref &&
+      Number.isSafeInteger(pull.head.repo?.id) &&
+      pull.head.repo.id > 0 &&
+      item.head_repository?.id === pull.head.repo.id &&
+      Number.isSafeInteger(pull.base.repo?.id) &&
+      pull.base.repo.id > 0 &&
+      item.repository?.id === pull.base.repo?.id &&
+      Array.isArray(item.pull_requests) &&
+      (item.pull_requests.length === 0 ||
+        item.pull_requests.some((pr) => pr.number === pull.number)),
   );
   if (!run || run.status !== 'completed' || run.conclusion !== 'success') {
     throw new Error('The approved PR head lacks a successful E2E workflow');
