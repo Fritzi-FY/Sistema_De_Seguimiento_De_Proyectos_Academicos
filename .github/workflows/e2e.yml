@@ -38,8 +38,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright Chromium for CI E2E
-        run: npx playwright@1.62.1 install --with-deps chromium
+      - name: Install Playwright package and Chromium browser
+        run: |
+          npm install --no-save playwright@1.62.1
+          node node_modules/playwright/cli.js install --with-deps chromium
 
       - name: Build shared and frontend artifacts
         run: npm run build -w @is488/shared && npm run build -w @is488/web
@@ -47,9 +49,7 @@ jobs:
       - name: Run consolidated E2E critical flows
         env:
           IS488_PLAYWRIGHT_MODULE: node_modules/playwright/index.mjs
-        run: |
-          npm install --no-save playwright@1.62.1
-          node tests/e2e/critical-flows.e2e.mjs
+        run: node tests/e2e/critical-flows.e2e.mjs
 
       - name: Upload E2E evidence and screenshots
         if: always()
